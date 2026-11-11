@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+*.db
+*.pem
+.vscode/
+~$*
+~WRL*.tmp
