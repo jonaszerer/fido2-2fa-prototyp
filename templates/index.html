@@ -2,18 +2,40 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <title>FIDO2-Rauchtest</title>
+  <title>FIDO2-2FA-Prototyp</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
-    button { padding: .6rem 1.2rem; margin-right: .5rem; font-size: 1rem; }
+    fieldset { margin-bottom: 1.5rem; padding: 1rem; }
+    label { display: block; margin: .5rem 0 .2rem; }
+    input { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
+    button { padding: .6rem 1.2rem; margin: .8rem .5rem 0 0; font-size: 1rem; }
     pre { background: #f3f3f3; padding: 1rem; white-space: pre-wrap; min-height: 4rem; }
+    small { color: #555; }
   </style>
 </head>
 <body>
-  <h1>FIDO2-Rauchtest</h1>
+  <h1>FIDO2-2FA-Prototyp</h1>
   <p>Relying Party: <code>{{ rp_id }}</code> &middot; Seite aufgerufen als <code id="origin"></code></p>
-  <button id="btn-register">1. Token registrieren</button>
-  <button id="btn-login">2. Mit Token anmelden</button>
+
+  <fieldset>
+    <legend>Registrierung</legend>
+    <form id="form-register">
+      <label for="reg-username">Benutzername</label>
+      <input id="reg-username" name="username" autocomplete="username" required minlength="3" maxlength="32">
+      <label for="reg-password">Passwort</label>
+      <input id="reg-password" name="password" type="password" autocomplete="new-password"
+             required minlength="{{ pw_min }}" maxlength="{{ pw_max }}">
+      <small>Mindestens {{ pw_min }} Zeichen. Keine Sonderzeichen-Pflicht &ndash; Länge zählt (NIST SP 800-63B).</small><br>
+      <button type="submit">1. Konto anlegen &amp; Token registrieren</button>
+    </form>
+    <button id="btn-add-token">Weiteren Token für dieses Konto registrieren</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Anmeldung</legend>
+    <p><small>Folgt in Projektplan Nr. 20.</small></p>
+  </fieldset>
+
   <pre id="log">Bereit.</pre>
   <script src="{{ url_for('static', filename='webauthn.js') }}"></script>
 </body>
