@@ -1,4 +1,4 @@
-// Browser-Seite (Client) des Rauchtests.
+// Browser-Seite (Client) des Prototyps.
 // Nutzt die nativen JSON-Hilfen der WebAuthn-API (Chrome/Edge 129+, Firefox 119+).
 
 const log = (msg) => { document.getElementById("log").textContent = msg; };
@@ -10,34 +10,49 @@ async function post(url, body) {
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : null,
   });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status} ${await res.text()}`);
-  return res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || `${url}: HTTP ${res.status}`);
+  return data;
 }
 
-document.getElementById("btn-register").onclick = async () => {
+// Browser-Fehler der WebAuthn-API verstaendlich machen
+function explain(e) {
+  if (e.name === "InvalidStateError") return "Dieser Token ist an diesem Konto bereits registriert.";
+  if (e.name === "NotAllowedError") return "Token-Dialog abgebrochen oder Zeit abgelaufen.";
+  return e.message || String(e);
+}
+
+async function registerToken() {
+  log("Token einstecken, PIN eingeben und Token berühren ...");
+  const options = await post("/api/register/begin");
+  const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey);
+  const credential = await navigator.credentials.create({ publicKey });
+  const t0 = performance.now();
+  const result = await post("/api/register/complete", credential.toJSON());
+  log("Token registriert:\n" + JSON.stringify(result, null, 2) +
+      `\nServerprüfung: ${(performance.now() - t0).toFixed(0)} ms`);
+}
+
+document.getElementById("form-register").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
   try {
-    log("Token einstecken, PIN eingeben und Token beruehren ...");
-    const options = await post("/api/register/begin");
-    const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey);
-    const credential = await navigator.credentials.create({ publicKey });
-    const result = await post("/api/register/complete", credential.toJSON());
-    log("Registrierung erfolgreich:\n" + JSON.stringify(result, null, 2));
+    log("Konto wird angelegt ...");
+    await post("/api/account/create", {
+      username: form.username.value,
+      password: form.password.value,
+    });
+    form.password.value = "";  // Passwort nicht im Formular stehen lassen
+    await registerToken();
   } catch (e) {
-    log("Fehler bei der Registrierung:\n" + e);
+    log("Fehler bei der Registrierung:\n" + explain(e));
   }
 };
 
-document.getElementById("btn-login").onclick = async () => {
+document.getElementById("btn-add-token").onclick = async () => {
   try {
-    log("PIN eingeben und Token beruehren ...");
-    const options = await post("/api/authenticate/begin");
-    const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);
-    const assertion = await navigator.credentials.get({ publicKey });
-    const t0 = performance.now();
-    const result = await post("/api/authenticate/complete", assertion.toJSON());
-    log("Anmeldung erfolgreich:\n" + JSON.stringify(result, null, 2) +
-        `\nServerpruefung: ${(performance.now() - t0).toFixed(0)} ms`);
+    await registerToken();
   } catch (e) {
-    log("Fehler bei der Anmeldung:\n" + e);
+    log("Fehler bei der Registrierung:\n" + explain(e));
   }
 };
