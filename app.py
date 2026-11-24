@@ -21,6 +21,8 @@ from fido2.webauthn import (
     UserVerificationRequirement,
 )
 
+from db import init_db
+
 # --- Konfiguration ---------------------------------------------------------
 # Die RP-ID ist die Domain, an die das Credential gebunden wird. Genau diese
 # Bindung macht FIDO2 phishing-resistent (Exposé 2). Der Browser muss die
@@ -30,6 +32,7 @@ RP_NAME = "FIDO2-2FA-Prototyp (THB)"
 
 app = Flask(__name__)
 app.secret_key = os.urandom(32)  # Sitzungen gelten nur bis zum Neustart
+init_db(app)  # SQLite: instance/app.db, Schema aus schema.sql (Nr. 19)
 
 server = Fido2Server(PublicKeyCredentialRpEntity(id=RP_ID, name=RP_NAME))
 
@@ -108,4 +111,4 @@ def authenticate_complete():
 if __name__ == "__main__":
     # http://localhost gilt im Browser als "secure context", WebAuthn
     # funktioniert dort ohne Zertifikat. HTTPS: siehe README, Abschnitt 4.
-    app.run(host="localhost", port=5000, debug=True)
+    app.run(host="localhost", port=5000, debug=True, ssl_context=("localhost.pem", "localhost-key.pem"))
