@@ -33,7 +33,14 @@
 
   <fieldset>
     <legend>Anmeldung</legend>
-    <p><small>Folgt in Projektplan Nr. 20.</small></p>
+    <form id="form-login">
+      <label for="login-username">Benutzername</label>
+      <input id="login-username" name="username" autocomplete="username" required>
+      <label for="login-password">Passwort</label>
+      <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Anmelden</button>
+    </form>
+    <button id="btn-retry-token" hidden>Token erneut abfragen</button>
   </fieldset>
 
   <pre id="log">Bereit.</pre>

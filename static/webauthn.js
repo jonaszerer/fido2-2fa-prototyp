@@ -19,6 +19,9 @@ async function post(url, body) {
 function explain(e) {
   if (e.name === "InvalidStateError") return "Dieser Token ist an diesem Konto bereits registriert.";
   if (e.name === "NotAllowedError") return "Token-Dialog abgebrochen oder Zeit abgelaufen.";
+  if (e.name === "SecurityError")
+    return `Browser verweigert WebAuthn fuer ${location.origin} (${e.message}).\n` +
+           "Seite ueber localhost aufrufen; bei HTTPS muss das Zertifikat vertrauenswuerdig sein.";
   return e.message || String(e);
 }
 
@@ -33,15 +36,21 @@ async function registerToken() {
       `\nServerprüfung: ${(performance.now() - t0).toFixed(0)} ms`);
 }
 
+// Merkt sich, welches Konto in dieser Sitzung schon angelegt wurde. Scheitert
+// danach nur der Token-Schritt, wird beim naechsten Absenden nicht erneut
+// ein Konto angelegt, sondern nur die Token-Registrierung wiederholt.
+let createdUsername = null;
+
 document.getElementById("form-register").onsubmit = async (ev) => {
   ev.preventDefault();
   const form = ev.target;
+  const username = form.username.value.trim().toLowerCase();
   try {
-    log("Konto wird angelegt ...");
-    await post("/api/account/create", {
-      username: form.username.value,
-      password: form.password.value,
-    });
+    if (createdUsername !== username) {
+      log("Konto wird angelegt ...");
+      await post("/api/account/create", { username, password: form.password.value });
+      createdUsername = username;
+    }
     form.password.value = "";  // Passwort nicht im Formular stehen lassen
     await registerToken();
   } catch (e) {
@@ -56,3 +65,48 @@ document.getElementById("btn-add-token").onclick = async () => {
     log("Fehler bei der Registrierung:\n" + explain(e));
   }
 };
+
+// --- Anmeldung: Stufe 1 Passwort, Stufe 2 Token ---------------------------
+const retryBtn = document.getElementById("btn-retry-token");
+
+async function loginToken() {
+  log("Passwort ok. PIN eingeben und Token berühren ...");
+  const options = await post("/api/login/begin");
+  const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey);
+  const assertion = await navigator.credentials.get({ publicKey });
+  const t0 = performance.now();
+  const result = await post("/api/login/complete", assertion.toJSON());
+  log(`Angemeldet. Serverprüfung: ${(performance.now() - t0).toFixed(0)} ms`);
+  location.href = result.redirect;
+}
+
+async function runLoginToken() {
+  try {
+    retryBtn.hidden = true;
+    await loginToken();
+  } catch (e) {
+    // Fehlerfall 3: Abbruch/Timeout -> nicht angemeldet, Stufe 2 neu startbar
+    log("Fehler bei der Anmeldung:\n" + explain(e));
+    retryBtn.hidden = false;
+  }
+}
+
+document.getElementById("form-login").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  try {
+    retryBtn.hidden = true;
+    log("Passwort wird geprüft ...");
+    await post("/api/login/password", {
+      username: form.username.value,
+      password: form.password.value,
+    });
+    form.password.value = "";
+  } catch (e) {
+    log("Fehler bei der Anmeldung:\n" + explain(e));
+    return;
+  }
+  await runLoginToken();
+};
+
+retryBtn.onclick = runLoginToken;

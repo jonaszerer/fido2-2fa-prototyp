@@ -1,10 +1,11 @@
 """
 FIDO2-2FA-Prototyp - Hausarbeit Hardware-Sicherheit (THB MIB 20 W26)
 
-Stand 24.11.2026 (Projektplan Nr. 19): Registrierung eines Benutzerkontos
-mit Passwort (Argon2id) und FIDO2-Token als zweitem Faktor, gespeichert in
-SQLite (siehe schema.sql / db.py).
-Noch offen: Anmeldung mit 2FA (Nr. 20), Attestation/Sign-Counter/Ersatz-Token (Nr. 22).
+Stand 24.11.2026:
+- Nr. 19: Registrierung eines Benutzerkontos mit Passwort (Argon2id) und
+  FIDO2-Token als zweitem Faktor, gespeichert in SQLite (schema.sql / db.py).
+- Nr. 20: Anmeldung in zwei Stufen (Passwort -> Token-Assertion).
+Noch offen: Attestation, Sign-Counter-Pruefung, Ersatz-Token (Nr. 22).
 
 Bibliotheken: python-fido2 (Yubico), argon2-cffi
 """
@@ -15,10 +16,12 @@ import sqlite3
 import time
 
 from argon2 import PasswordHasher
-from flask import Flask, jsonify, render_template, request, session
+from argon2.exceptions import VerificationError
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from fido2.server import Fido2Server
 from fido2.webauthn import (
     AttestedCredentialData,
+    AuthenticationResponse,
     PublicKeyCredentialRpEntity,
     PublicKeyCredentialUserEntity,
     ResidentKeyRequirement,
@@ -44,8 +47,15 @@ USERNAME_MIN, USERNAME_MAX = 3, 32
 # "low memory": t=3, m=64 MiB, p=4) - liegt ueber dem OWASP-Minimum.
 ph = PasswordHasher()
 
-# Challenge-States duerfen nur einmal und nur kurz gueltig sein.
+# Challenge-States und der Zwischenzustand nach Stufe 1 gelten nur kurz.
 STATE_TTL_SECONDS = 300
+PENDING_LOGIN_TTL_SECONDS = 300
+
+LOGIN_FAILED = "Benutzername oder Passwort falsch."
+# Hash eines Zufallswerts: Bei unbekanntem Benutzernamen wird trotzdem ein
+# Argon2-Vergleich gerechnet, damit die Antwortzeit nicht verraet, ob es den
+# Benutzer gibt (User Enumeration ueber Timing).
+DUMMY_HASH = ph.hash(secrets.token_urlsafe(32))
 
 app = Flask(__name__)
 app.secret_key = os.urandom(32)  # Sitzungen gelten nur bis zum Neustart
@@ -204,8 +214,122 @@ def register_complete():
     )
 
 
-# --- Anmeldung -------------------------------------------------------------
-# Kommt in Projektplan Nr. 20 (Block E): Passwort pruefen -> Token-Assertion.
+# --- Anmeldung Stufe 1: Passwort -------------------------------------------
+@app.route("/api/login/password", methods=["POST"])
+def login_password():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip().lower()
+    password = str(data.get("password", ""))[:PASSWORD_MAX]
+
+    # Ein neuer Anmeldeversuch verwirft jeden alten Zwischenzustand.
+    session.pop("pending_user_id", None)
+    session.pop("pending_since", None)
+
+    user = get_db().execute(
+        "SELECT id, password_hash FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    try:
+        ph.verify(user["password_hash"] if user else DUMMY_HASH, password)
+        if user is None:
+            raise VerificationError()
+    except VerificationError:
+        # Immer dieselbe Meldung: unbekannter Nutzer und falsches Passwort
+        # sind von aussen nicht unterscheidbar (Fehlerfall 1 und 2).
+        app.logger.info("Anmeldung Stufe 1 fehlgeschlagen")
+        return error(LOGIN_FAILED, 401)
+
+    # NOCH NICHT angemeldet - nur vermerken, dass Stufe 1 bestanden ist.
+    session["pending_user_id"] = user["id"]
+    session["pending_since"] = time.time()
+    return jsonify(status="ok", next="token")
+
+
+def pending_user_id():
+    """user_id nach bestandener Stufe 1, sonst None (fehlend oder abgelaufen)."""
+    user_id = session.get("pending_user_id")
+    since = session.get("pending_since", 0)
+    if user_id is None or time.time() - since > PENDING_LOGIN_TTL_SECONDS:
+        return None
+    return user_id
+
+
+# --- Anmeldung Stufe 2: Token-Assertion ------------------------------------
+@app.route("/api/login/begin", methods=["POST"])
+def login_begin():
+    user_id = pending_user_id()
+    if user_id is None:
+        # Fehlerfall 7: Stufe 2 ohne vorherige Passwortpruefung
+        return error("Bitte zuerst mit Benutzername und Passwort anmelden.", 403)
+    creds = user_credentials(user_id, include_revoked=False)
+    if not creds:
+        return error("Fuer dieses Konto ist kein aktiver Token registriert.", 403)
+    options, state = server.authenticate_begin(
+        creds, user_verification=UserVerificationRequirement.REQUIRED
+    )
+    put_state("login", user_id, state)
+    return jsonify(dict(options))
+
+
+@app.route("/api/login/complete", methods=["POST"])
+def login_complete():
+    user_id = pending_user_id()
+    state = pop_state("login", user_id)  # Challenge sofort verbrauchen
+    if user_id is None or state is None:
+        return error("Keine gueltige laufende Anmeldung (abgelaufen oder schon verwendet).")
+
+    data = request.get_json(silent=True) or {}
+    # Nur nicht gesperrte Credentials zaehlen (Fehlerfall 6 / Angriffsfall c).
+    creds = user_credentials(user_id, include_revoked=False)
+    try:
+        cred = server.authenticate_complete(state, creds, data)
+        sign_count = AuthenticationResponse.from_dict(
+            data
+        ).response.authenticator_data.counter
+    except Exception as exc:  # Signatur, Challenge, Origin, RP-ID, UV-Flag, Credential
+        app.logger.warning("Anmeldung Stufe 2 abgelehnt: %s", exc)
+        return error("Token-Pruefung fehlgeschlagen.", 401)
+
+    db = get_db()
+    # TODO (Nr. 22): sign_count gegen gespeicherten Wert pruefen (Klon-Erkennung).
+    db.execute(
+        "UPDATE credentials SET sign_count = ?, last_used_at = CURRENT_TIMESTAMP "
+        "WHERE credential_id = ?",
+        (sign_count, cred.credential_id),
+    )
+    db.commit()
+
+    # Erst JETZT anmelden. session.clear() verwirft alles aus der Zeit vor
+    # dem Login - Schutz gegen Session Fixation.
+    session.clear()
+    session["user_id"] = user_id
+    app.logger.info("Angemeldet: user_id=%s, sign_count=%s", user_id, sign_count)
+    return jsonify(status="ok", redirect=url_for("konto"))
+
+
+# --- Geschuetzter Bereich --------------------------------------------------
+@app.route("/konto")
+def konto():
+    user_id = session.get("user_id")
+    if user_id is None:
+        return redirect(url_for("index"))  # Fehlerfall 8
+    db = get_db()
+    user = db.execute(
+        "SELECT username, created_at FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    if user is None:
+        session.clear()
+        return redirect(url_for("index"))
+    tokens = db.execute(
+        "SELECT label, aaguid, sign_count, created_at, last_used_at, revoked "
+        "FROM credentials WHERE user_id = ? ORDER BY id", (user_id,)
+    ).fetchall()
+    return render_template("konto.html", user=user, tokens=tokens)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("index"))
 
 
 if __name__ == "__main__":
