@@ -3,24 +3,30 @@
 Prototyp zur Hausarbeit „Zwei-Faktor-Authentisierung mit FIDO2-Hardware-Token“
 im Modul Hardware-Sicherheit (THB MIB 20 W26, Prof. Dr.-Ing. Angela Pohl), Aufgabe 3.6.
 
+Ein Benutzer meldet sich in **zwei Stufen** an: zuerst mit Passwort (Wissen), dann mit
+einem FIDO2-Hardware-Token samt PIN (Besitz). Erst wenn beide Stufen bestanden sind,
+gilt er als angemeldet.
+
 | Rolle (WebAuthn) | Umsetzung |
 |---|---|
-| Relying Party (Server) | Python + Flask + python-fido2 (Yubico) |
+| Relying Party (Server) | Python, Flask, python-fido2 (Yubico), SQLite |
 | Client | Browser (Chrome/Edge ab Version 129) |
 | Authenticator | YubiKey (FIDO2, USB), Benutzerverifikation per PIN |
-| Erster Faktor | Passwort (ab Aufgabe 19) |
+| Erster Faktor | Passwort, gespeichert als Argon2id-Hash |
 
 ## 1. Voraussetzungen
 
 - Python 3.11 oder neuer (`python --version`)
 - Git (`git --version`)
 - aktueller Chrome oder Edge
-- YubiKey mit gesetzter FIDO2-PIN
+- [mkcert](https://github.com/FiloSottile/mkcert) für das lokale HTTPS-Zertifikat
+- YubiKey (oder ein anderer FIDO2-Token) mit gesetzter FIDO2-PIN
 
 ## 2. Installation (Windows, PowerShell)
 
 ```powershell
-cd "C:\Users\Jonas Zerer\source\fido2-2fa-prototyp"
+git clone https://github.com/jonaszerer/fido2-2fa-prototyp.git
+cd fido2-2fa-prototyp
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -29,41 +35,114 @@ pip install -r requirements.txt
 Falls PowerShell das Aktivierungsskript blockiert:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, danach erneut aktivieren.
 
-## 3. Start
-
-```powershell
-python app.py
-```
-
-Im Browser **http://localhost:5000** öffnen (nicht 127.0.0.1, siehe unten).
-
-1. „Token registrieren“ → im Windows-Dialog „Sicherheitsschlüssel“ wählen, PIN eingeben, Token berühren
-2. „Mit Token anmelden“ → PIN eingeben, Token berühren
-
-**Origin-Bindung prüfen:** Dieselbe Seite über `http://127.0.0.1:5000` aufrufen und
-„Mit Token anmelden“ klicken. Der Browser verweigert die Anmeldung
-(`SecurityError: This is an invalid domain`), weil das Credential an die RP-ID
-`localhost` gebunden ist. Das ist der Mechanismus hinter der Phishing-Resistenz.
-
-## 4. HTTPS (optional)
-
-`http://localhost` gilt im Browser als *secure context*, WebAuthn läuft dort ohne
-Zertifikat. Für eine realistischere Demo kann ein lokal vertrauenswürdiges
-Zertifikat mit [mkcert](https://github.com/FiloSottile/mkcert) erzeugt werden:
+**Zertifikat erzeugen** (einmalig, im Projektordner):
 
 ```powershell
 mkcert -install
-mkcert localhost
+mkcert -cert-file localhost.pem -key-file localhost-key.pem localhost
 ```
 
-und in `app.py` `app.run(..., ssl_context=("localhost.pem", "localhost-key.pem"))`
-setzen. Zertifikatsdateien nicht committen (`.gitignore`).
+Die Dateien `localhost.pem` und `localhost-key.pem` werden von `app.py` beim Start
+erwartet und sind per `.gitignore` vom Repository ausgeschlossen.
 
-## 5. Stand und nächste Schritte
+## 3. Start
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python app.py
+```
+
+Im Browser **https://localhost:5000** öffnen, nicht `127.0.0.1` (siehe Abschnitt 5).
+Die Datenbank `instance/app.db` wird beim ersten Start automatisch angelegt.
+
+## 4. Demo-Ablauf
+
+**Registrierung**
+1. Benutzername (3–32 Zeichen) und Passwort (12–128 Zeichen) eingeben.
+2. „1. Konto anlegen & Token registrieren“ klicken.
+3. Im Windows-Dialog „Sicherheitsschlüssel“ wählen, PIN eingeben, Token berühren.
+4. Optional direkt danach: „Weiteren Token für dieses Konto registrieren“, z. B. einen Ersatz-Token.
+
+**Anmeldung**
+1. Benutzername und Passwort eingeben und „Anmelden“ klicken (Stufe 1).
+2. PIN eingeben und Token berühren (Stufe 2).
+3. Die Seite `/konto` zeigt die registrierten Tokens mit AAGUID, Sign-Counter und Status.
+4. Mit „Abmelden“ endet die Sitzung.
+
+Wird der Token-Dialog abgebrochen, startet „Token erneut abfragen“ Stufe 2 neu,
+ohne erneute Passworteingabe, solange der Zwischenzustand gültig ist (5 Minuten).
+
+## 5. Sicherheitsmerkmale
+
+| Merkmal | Umsetzung | Zweck |
+|---|---|---|
+| Passwortspeicherung | Argon2id (argon2-cffi, Standardparameter: t=3, m=64 MiB, p=4) | Hashes sind teuer zu knacken |
+| Passwortregel | 12–128 Zeichen, keine Komplexitätsregeln | Länge vor Komplexität nach NIST SP 800-63B |
+| Einheitliche Fehlermeldung | „Benutzername oder Passwort falsch.“ plus Argon2-Prüfung gegen einen Dummy-Hash bei unbekanntem Nutzer | keine User Enumeration, weder über die Meldung noch über die Antwortzeit |
+| Zweistufige Anmeldung | nach Stufe 1 nur `pending_user_id` (5 min), Anmeldung erst nach Stufe 2 | Passwort allein reicht nicht |
+| PIN am Token | `user_verification = REQUIRED` | Token allein reicht nicht; Fehlversuche zählt der Token selbst |
+| Challenge | serverseitig gespeichert, einmalig und 5 min gültig | Schutz gegen Replay |
+| RP-ID-Bindung | Credential gebunden an `localhost` | Phishing-Resistenz: andere Domains erhalten keine Signatur |
+| WebAuthn-User-ID | 32 Zufallsbytes, kein Name, keine E-Mail-Adresse | keine personenbezogenen Daten im Token |
+| Token-Sperre | Spalte `revoked` in `credentials` | verlorenen Token sperren, ohne das Konto zu löschen |
+| Sitzung | `session.clear()` vor dem Setzen von `user_id` | Schutz gegen Session Fixation |
+| Kein Passkey | `resident_key = DISCOURAGED` | Token dient nur als zweiter Faktor |
+
+Die RP-ID lässt sich über die Umgebungsvariable `RP_ID` ändern (Standard: `localhost`).
+
+**Origin-Bindung selbst prüfen:** Dieselbe Seite über `https://127.0.0.1:5000` aufrufen
+und anmelden. Der Browser verweigert die Token-Abfrage
+(`SecurityError: This is an invalid domain`), weil das Credential an `localhost` gebunden ist.
+
+## 6. Projektstruktur
+
+```
+app.py               Flask-Anwendung: Registrierung, Anmeldung (2 Stufen), /konto
+db.py                SQLite-Verbindung und Initialisierung
+schema.sql           Tabellen users und credentials
+static/webauthn.js   Browser-Seite: WebAuthn-Aufrufe und Fehlermeldungen
+templates/           index.html (Registrierung + Anmeldung), konto.html
+docs/testprotokoll/  Testprotokoll der 10 Fehlerfälle mit Screenshots
+instance/app.db      Datenbank (lokal, nicht im Repository)
+```
+
+## 7. API
+
+| Methode und Pfad | Zweck | Voraussetzung |
+|---|---|---|
+| `POST /api/account/create` | Konto mit Passwort anlegen | – |
+| `POST /api/register/begin` / `complete` | Token für das gerade angelegte Konto registrieren | Konto in dieser Sitzung angelegt |
+| `POST /api/login/password` | Stufe 1: Passwort prüfen | – |
+| `POST /api/login/begin` / `complete` | Stufe 2: Token-Assertion | Stufe 1 bestanden (sonst HTTP 403) |
+| `GET /konto` | Geschützter Bereich | angemeldet (sonst Weiterleitung) |
+| `POST /logout` | Abmelden | – |
+
+## 8. Tests
+
+Die zehn Fehlerfälle (falsches Passwort, unbekannter Nutzer, Abbruch, fremder Token,
+falsche PIN, gesperrter Token, Stufe 2 ohne Passwort, `/konto` ohne Anmeldung, Replay,
+falsche Domain) wurden am 04.12.2026 manuell durchgeführt und alle bestanden.
+Details und Belege: [`docs/testprotokoll/TESTPROTOKOLL.md`](docs/testprotokoll/TESTPROTOKOLL.md).
+
+Einen Token zu Testzwecken sperren und wieder entsperren:
+
+```powershell
+python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDATE credentials SET revoked=1, revoked_at=CURRENT_TIMESTAMP'); c.commit()"
+python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDATE credentials SET revoked=0, revoked_at=NULL'); c.commit()"
+```
+
+## 9. Stand und nächste Schritte
 
 | Projektplan-Nr. | Inhalt | Stand |
 |---|---|---|
 | 15 | Umgebung, Rauchtest Registrierung + Assertion | ✔ |
-| 19 | Benutzerkonto mit Passwort, SQLite, Token als zweiter Faktor | offen |
-| 20 | Anmeldung Passwort + Assertion, Fehlerfälle | offen |
-| 22 | Attestation, Sign-Counter, Sperrung/Ersatz-Token | offen |
+| 19 | Benutzerkonto mit Passwort, SQLite, Token als zweiter Faktor | ✔ |
+| 20 | Anmeldung Passwort + Assertion, Fehlerfälle | ✔ Tests; Messung Nutzbarkeit offen |
+| 22 | Attestation, Sign-Counter-Prüfung, Ersatz-Token / Recovery | offen |
+
+**Bekannte Einschränkungen**
+- Der Sign-Counter wird gespeichert, aber noch nicht auf Rückschritte geprüft (Nr. 22).
+- Es wird keine Attestation angefordert; die AAGUID wird daher als Nullen gespeichert (Nr. 22).
+- Fehlversuche bei Stufe 1 werden serverseitig nicht begrenzt (keine Kontosperre).
+- Challenge-States liegen im Arbeitsspeicher; nach einem Neustart sind laufende Vorgänge und Sitzungen ungültig.
+- Nur für den lokalen Demo-Betrieb gedacht (Flask-Entwicklungsserver, `debug=True`).
