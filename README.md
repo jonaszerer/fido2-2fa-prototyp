@@ -127,6 +127,7 @@ templates/           base.html (Kopf-/Fußzeile im TH-Brandenburg-Design),
 static/thb.css       Gestaltung nach den Logofarben der TH Brandenburg
 static/img/          Logo der TH Brandenburg
 docs/testprotokoll/  Testprotokoll der 10 Fehlerfälle mit Screenshots
+tools/pin_versuche.py  Abfrage der verbleibenden PIN-Versuche am Token
 instance/app.db      Datenbank (lokal, nicht im Repository)
 ```
 
@@ -154,6 +155,17 @@ Einen Token zu Testzwecken sperren und wieder entsperren:
 python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDATE credentials SET revoked=1, revoked_at=CURRENT_TIMESTAMP'); c.commit()"
 python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDATE credentials SET revoked=0, revoked_at=NULL'); c.commit()"
 ```
+
+Verbleibende PIN-Versuche des Tokens abfragen (Testprotokoll Fall 5). Der Zähler liegt
+im Token: Jeder Fehlversuch senkt ihn um 1, eine richtige PIN setzt ihn auf 8 zurück.
+Unter Windows nur in einer PowerShell **als Administrator**:
+
+```powershell
+& ".venv\Scripts\python.exe" tools\pin_versuche.py
+```
+
+Ausgabe z. B. `YubiKey …: PIN-Versuche uebrig: 8`. Das Skript fragt nur den Zähler ab,
+es sendet keine PIN und verändert nichts.
 
 ## 9. Stand und nächste Schritte
 

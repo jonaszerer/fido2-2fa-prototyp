@@ -80,7 +80,7 @@ Belege: Screenshots und Server-Logs liegen in diesem Ordner (`docs/testprotokoll
 - **Vorgehen:** Richtiges Passwort, dann eine falsche FIDO2-PIN; ein zweiter Fehlversuch bewusst zur Nachverfolgung des Zählers; danach Anmeldung mit richtiger PIN.
 - **Beobachtung:** Windows meldet „Die PIN ist falsch. Versuchen Sie es noch einmal.“ Die verbleibenden Versuche zeigt Windows nicht an.
 - **Log:** `password 200`, `begin 200`, **kein** `complete`. Der Server erfährt vom Fehlversuch nichts.
-- **PIN-Zähler im Token** (abgefragt mit python-fido2, `ClientPin.get_pin_retries()`, PowerShell als Administrator): 8 (Ausgangswert) → 7 nach dem ersten Fehlversuch → 6 nach dem zweiten → 8 nach erfolgreicher Anmeldung.
+- **PIN-Zähler im Token** (abgefragt mit python-fido2, `ClientPin.get_pin_retries()`, PowerShell als Administrator; inzwischen als Skript `tools/pin_versuche.py` im Repository): 8 (Ausgangswert) → 7 nach dem ersten Fehlversuch → 6 nach dem zweiten → 8 nach erfolgreicher Anmeldung.
 - **Anmerkung:** Die PIN wird im Token geprüft, und auch die Fehlversuche zählt der Token. Nach 8 Fehlversuchen ist die PIN gesperrt, und nur ein Reset hilft, der alle Credentials auf dem Token löscht.
 - **Belege:** `F05_falsche-pin.png`, `F05_log.png`, `F05_pin-versuche.png`, `F05_pin-reset.png`
 
