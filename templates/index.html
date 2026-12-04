@@ -1,21 +1,11 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>FIDO2-2FA-Prototyp</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
-    fieldset { margin-bottom: 1.5rem; padding: 1rem; }
-    label { display: block; margin: .5rem 0 .2rem; }
-    input { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
-    button { padding: .6rem 1.2rem; margin: .8rem .5rem 0 0; font-size: 1rem; }
-    pre { background: #f3f3f3; padding: 1rem; white-space: pre-wrap; min-height: 4rem; }
-    small { color: #555; }
-  </style>
-</head>
-<body>
+{% extends "base.html" %}
+
+{% block content %}
   <h1>FIDO2-2FA-Prototyp</h1>
-  <p>Relying Party: <code>{{ rp_id }}</code> &middot; Seite aufgerufen als <code id="origin"></code></p>
+  <p class="untertitel">
+    Anmeldung mit Passwort und FIDO2-Hardware-Token als zweitem Faktor ·
+    Relying Party: <code>{{ rp_id }}</code> · Seite aufgerufen als <code id="origin"></code>
+  </p>
 
   <fieldset>
     <legend>Registrierung</legend>
@@ -44,6 +34,8 @@
   </fieldset>
 
   <pre id="log">Bereit.</pre>
+{% endblock %}
+
+{% block scripts %}
   <script src="{{ url_for('static', filename='webauthn.js') }}"></script>
-</body>
-</html>
+{% endblock %}

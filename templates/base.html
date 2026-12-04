@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}FIDO2-2FA-Prototyp{% endblock %} &ndash; TH Brandenburg</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='thb.css') }}">
+</head>
+<body>
+  <header class="thb-header">
+    <div class="thb-header-inner">
+      <img src="{{ url_for('static', filename='img/thb-logo.png') }}"
+           alt="Technische Hochschule Brandenburg – University of Applied Sciences">
+      <div class="thb-modul">
+        <strong>Hardware-Sicherheit</strong>
+        Prof. Dr.-Ing. Angela Pohl · Wintersemester 2026/27<br>
+        Projektaufgabe 3.6: Client-Server-2FA-Demo mit FIDO2
+      </div>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="thb-footer">
+    <div class="thb-footer-inner">
+      <p>Prototyp zur Hausarbeit „Zwei-Faktor-Authentisierung mit FIDO2-Hardware-Token“ · Jonas Zerer</p>
+      <p>Technische Hochschule Brandenburg · Fachbereich Informatik und Medien · Bachelor IT-Sicherheit</p>
+      <p>Nur für Demonstrations- und Studienzwecke, kein Produktivsystem.</p>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

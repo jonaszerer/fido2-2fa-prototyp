@@ -1,0 +1,111 @@
+/* Gestaltung angelehnt an das Corporate Design der TH Brandenburg
+   (Logofarben Rot #d8033d und Schwarz, aus dem Logo der FBI-Vorlage entnommen; Schrift Tahoma wie in der FBI-Vorlage fuer wissenschaftliche Arbeiten). */
+:root {
+  --thb-rot: #d8033d;
+  --thb-rot-dunkel: #a8022f;
+  --thb-schwarz: #1d1d1b;   /* Schriftfarbe im Logo */
+  --text: #1d1d1b;
+  --grau: #5f5f5f;
+  --linie: #d9d9d9;
+  --flaeche: #f4f4f4;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Tahoma, Verdana, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: #fff;
+  line-height: 1.45;
+}
+
+/* Kopfzeile mit Logo und Modulangabe */
+.thb-header {
+  border-bottom: 4px solid var(--thb-rot);
+  padding: 1rem 0;
+}
+.thb-header-inner {
+  max-width: 820px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 0 1.5rem;
+}
+.thb-header img { height: 58px; width: auto; display: block; }
+.thb-modul { text-align: right; font-size: .85rem; color: var(--grau); }
+.thb-modul strong { display: block; color: var(--text); font-size: 1rem; }
+
+main {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+h1 { font-size: 1.6rem; margin: .2rem 0 .3rem; }
+h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+.untertitel { color: var(--grau); margin: 0 0 1.5rem; }
+code { font-family: Consolas, "Courier New", monospace; }
+
+fieldset {
+  border: 1px solid var(--linie);
+  border-top: 3px solid var(--thb-rot);
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+}
+legend { font-weight: bold; padding: 0 .4rem; }
+label { display: block; margin: .7rem 0 .25rem; }
+input {
+  width: 100%;
+  padding: .55rem;
+  font-size: 1rem;
+  border: 1px solid #aaa;
+}
+input:focus { outline: 2px solid var(--thb-rot); outline-offset: 0; border-color: var(--thb-rot); }
+small { color: var(--grau); }
+
+/* Buttons in den Logofarben: Hauptaktion rot, Nebenaktion schwarz */
+button {
+  padding: .6rem 1.2rem;
+  margin: .9rem .5rem 0 0;
+  font-size: 1rem;
+  font-family: inherit;
+  border: 2px solid var(--thb-schwarz);
+  background: #fff;
+  color: var(--thb-schwarz);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+button:hover { background: var(--thb-schwarz); color: #fff; }
+button[type="submit"] { background: var(--thb-rot); border-color: var(--thb-rot); color: #fff; }
+button[type="submit"]:hover { background: var(--thb-rot-dunkel); border-color: var(--thb-rot-dunkel); }
+button:focus-visible { outline: 3px solid var(--thb-rot); outline-offset: 2px; }
+
+pre#log {
+  background: var(--flaeche);
+  border-left: 4px solid var(--thb-rot);
+  padding: 1rem;
+  white-space: pre-wrap;
+  min-height: 4rem;
+  font-size: .9rem;
+}
+
+table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+th, td { border: 1px solid var(--linie); padding: .45rem .6rem; text-align: left; font-size: .9rem; }
+th { background: var(--flaeche); }
+.status-aktiv { color: #1b7a35; font-weight: bold; }
+.status-gesperrt { color: var(--thb-rot); font-weight: bold; }
+
+/* Fusszeile mit Angaben zum Modul */
+.thb-footer {
+  border-top: 1px solid var(--linie);
+  margin-top: 2.5rem;
+  padding: 1rem 0 1.5rem;
+  font-size: .8rem;
+  color: var(--grau);
+}
+.thb-footer-inner { max-width: 820px; margin: 0 auto; padding: 0 1.5rem; }
+.thb-footer p { margin: .2rem 0; }

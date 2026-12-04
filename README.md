@@ -1,7 +1,28 @@
+<p align="left">
+  <img src="static/img/thb-logo.png" alt="Technische Hochschule Brandenburg – University of Applied Sciences" height="70">
+</p>
+
 # FIDO2-2FA-Prototyp
 
 Prototyp zur Hausarbeit „Zwei-Faktor-Authentisierung mit FIDO2-Hardware-Token“
-im Modul Hardware-Sicherheit (THB MIB 20 W26, Prof. Dr.-Ing. Angela Pohl), Aufgabe 3.6.
+
+| | |
+|---|---|
+| **Hochschule** | Technische Hochschule Brandenburg, Fachbereich Informatik und Medien |
+| **Studiengang** | Bachelor IT-Sicherheit |
+| **Modul** | Hardware-Sicherheit, Wintersemester 2026/27 |
+| **Lehrende** | Prof. Dr.-Ing. Angela Pohl |
+| **Projektaufgabe** | 3.6 Client-Server-2FA-Demo mit FIDO2 |
+| **Autor** | Jonas Zerer |
+
+> **Aufgabenstellung (3.6):** Eine Client-Server-Zwei-Faktor-Authentisierung aufsetzen,
+> bei der der zweite Faktor über ein FIDO2-Token erfolgt; ein geeignetes Token auswählen
+> sowie Nutzbarkeit und Risiken des Systems bewerten. Das System soll als Leitfaden für
+> weiterführende Anwendungen dienen.
+
+**Bewertete Bestandteile im Modul:** Exposé, Einleitung, Literaturrecherche,
+Präsentation mit Demonstration des Prototyps, **Code-Basis (dieses Repository)**,
+Hausarbeit und Reflexion zum Einsatz von KI-Tools.
 
 Ein Benutzer meldet sich in **zwei Stufen** an: zuerst mit Passwort (Wissen), dann mit
 einem FIDO2-Hardware-Token samt PIN (Besitz). Erst wenn beide Stufen bestanden sind,
@@ -101,7 +122,10 @@ app.py               Flask-Anwendung: Registrierung, Anmeldung (2 Stufen), /kont
 db.py                SQLite-Verbindung und Initialisierung
 schema.sql           Tabellen users und credentials
 static/webauthn.js   Browser-Seite: WebAuthn-Aufrufe und Fehlermeldungen
-templates/           index.html (Registrierung + Anmeldung), konto.html
+templates/           base.html (Kopf-/Fußzeile im TH-Brandenburg-Design),
+                     index.html (Registrierung + Anmeldung), konto.html
+static/thb.css       Gestaltung nach den Logofarben der TH Brandenburg
+static/img/          Logo der TH Brandenburg
 docs/testprotokoll/  Testprotokoll der 10 Fehlerfälle mit Screenshots
 instance/app.db      Datenbank (lokal, nicht im Repository)
 ```
@@ -146,3 +170,9 @@ python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDA
 - Fehlversuche bei Stufe 1 werden serverseitig nicht begrenzt (keine Kontosperre).
 - Challenge-States liegen im Arbeitsspeicher; nach einem Neustart sind laufende Vorgänge und Sitzungen ungültig.
 - Nur für den lokalen Demo-Betrieb gedacht (Flask-Entwicklungsserver, `debug=True`).
+
+---
+
+<sub>Das Logo der Technischen Hochschule Brandenburg ist Eigentum der Hochschule und wird hier
+ausschließlich im Rahmen der Studienleistung verwendet. Gestaltung angelehnt an die Vorlagen
+des Fachbereichs Informatik und Medien.</sub>

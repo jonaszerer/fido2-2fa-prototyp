@@ -1,18 +1,11 @@
-<!doctype html>
-<html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>Konto &ndash; FIDO2-2FA-Prototyp</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
-    table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
-    th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; font-size: .9rem; }
-    button { padding: .6rem 1.2rem; font-size: 1rem; }
-  </style>
-</head>
-<body>
+{% extends "base.html" %}
+
+{% block title %}Konto{% endblock %}
+
+{% block content %}
   <h1>Angemeldet als <code>{{ user.username }}</code></h1>
-  <p>Konto angelegt: {{ user.created_at }} (UTC)</p>
+  <p class="untertitel">Konto angelegt: {{ user.created_at }} (UTC)</p>
+
   <h2>Registrierte Tokens</h2>
   <table>
     <tr><th>Label</th><th>AAGUID</th><th>Sign-Counter</th><th>Registriert</th><th>Zuletzt benutzt</th><th>Status</th></tr>
@@ -20,10 +13,10 @@
     <tr>
       <td>{{ t.label }}</td><td><code>{{ t.aaguid }}</code></td><td>{{ t.sign_count }}</td>
       <td>{{ t.created_at }}</td><td>{{ t.last_used_at or "–" }}</td>
-      <td>{{ "gesperrt" if t.revoked else "aktiv" }}</td>
+      <td class="{{ 'status-gesperrt' if t.revoked else 'status-aktiv' }}">{{ "gesperrt" if t.revoked else "aktiv" }}</td>
     </tr>
     {% endfor %}
   </table>
+
   <form method="post" action="{{ url_for('logout') }}"><button type="submit">Abmelden</button></form>
-</body>
-</html>
+{% endblock %}

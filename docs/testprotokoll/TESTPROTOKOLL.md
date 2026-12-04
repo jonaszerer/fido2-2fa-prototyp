@@ -1,6 +1,8 @@
+<img src="../../static/img/thb-logo.png" alt="Technische Hochschule Brandenburg" height="60">
+
 # Testprotokoll: Fehlerfälle der Zwei-Faktor-Anmeldung (Projektplan Nr. 20)
 
-Hausarbeit Hardware-Sicherheit (THB MIB 20 W26) · Client-Server-2FA mit FIDO2 · Jonas Zerer
+Technische Hochschule Brandenburg · Modul Hardware-Sicherheit (Prof. Dr.-Ing. Angela Pohl, WiSe 2026/27) · Projektaufgabe 3.6 Client-Server-2FA mit FIDO2 · Jonas Zerer
 Testdatum: 04.12.2026, 19:31–20:03 Uhr
 
 ## 1 Ziel und Prüfregel
