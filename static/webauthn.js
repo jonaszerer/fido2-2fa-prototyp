@@ -66,6 +66,47 @@ document.getElementById("btn-add-token").onclick = async () => {
   }
 };
 
+// --- Neuer Token nach Verlust: Passwort + Freigabecode der Administration --
+// Das Formular ist zunaechst ausgeblendet und wird ueber den Link unter
+// "Anmelden" (oder direkt ueber /#token-verloren) geoeffnet.
+const reenrollBox = document.getElementById("token-verloren");
+
+function showReenroll(show) {
+  reenrollBox.hidden = !show;
+  if (show) {
+    reenrollBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById("re-username").focus();
+  } else if (location.hash === "#token-verloren") {
+    history.replaceState(null, "", location.pathname);
+  }
+}
+
+document.getElementById("link-token-verloren").onclick = (ev) => {
+  ev.preventDefault();
+  history.replaceState(null, "", "#token-verloren");
+  showReenroll(true);
+};
+document.getElementById("btn-reenroll-abbrechen").onclick = () => showReenroll(false);
+if (location.hash === "#token-verloren") showReenroll(true);
+
+document.getElementById("form-reenroll").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  try {
+    log("Freigabecode wird geprüft ...");
+    await post("/api/reenroll", {
+      username: form.username.value,
+      password: form.password.value,
+      code: form.code.value,
+    });
+    form.password.value = "";
+    form.code.value = "";  // Code ist jetzt verbraucht
+    await registerToken();
+  } catch (e) {
+    log("Fehler bei der Neu-Registrierung:\n" + explain(e));
+  }
+};
+
 // --- Anmeldung: Stufe 1 Passwort, Stufe 2 Token ---------------------------
 const retryBtn = document.getElementById("btn-retry-token");
 

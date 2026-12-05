@@ -84,6 +84,12 @@ button[type="submit"] { background: var(--thb-rot); border-color: var(--thb-rot)
 button[type="submit"]:hover { background: var(--thb-rot-dunkel); border-color: var(--thb-rot-dunkel); }
 button:focus-visible { outline: 3px solid var(--thb-rot); outline-offset: 2px; }
 
+/* Link unter dem Anmeldeformular ("Token verloren?") */
+.link-zeile { margin: 1rem 0 0; font-size: .9rem; }
+a { color: var(--thb-rot); }
+a:hover { color: var(--thb-rot-dunkel); }
+a:focus-visible { outline: 3px solid var(--thb-rot); outline-offset: 2px; }
+
 pre#log {
   background: var(--flaeche);
   border-left: 4px solid var(--thb-rot);

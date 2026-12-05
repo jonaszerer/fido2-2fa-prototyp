@@ -31,6 +31,23 @@
       <button type="submit">Anmelden</button>
     </form>
     <button id="btn-retry-token" hidden>Token erneut abfragen</button>
+    <p class="link-zeile"><a href="#token-verloren" id="link-token-verloren">Token verloren? Neuen Token registrieren</a></p>
+  </fieldset>
+
+  <fieldset id="token-verloren" hidden>
+    <legend>Neuen Token einrichten (nach Verlust)</legend>
+    <p><small>Melden Sie den Verlust zuerst der Administration. Sie sperrt den verlorenen Token
+      und gibt Ihnen nach einer Identitätsprüfung einen Freigabecode (24 Stunden gültig, nur einmal verwendbar).</small></p>
+    <form id="form-reenroll">
+      <label for="re-username">Benutzername</label>
+      <input id="re-username" name="username" autocomplete="username" required>
+      <label for="re-password">Passwort</label>
+      <input id="re-password" name="password" type="password" autocomplete="current-password" required>
+      <label for="re-code">Freigabecode</label>
+      <input id="re-code" name="code" autocomplete="one-time-code" required placeholder="XXXX-XXXX-XXXX">
+      <button type="submit">Neuen Token registrieren</button>
+      <button type="button" id="btn-reenroll-abbrechen">Abbrechen</button>
+    </form>
   </fieldset>
 
   <pre id="log">Bereit.</pre>

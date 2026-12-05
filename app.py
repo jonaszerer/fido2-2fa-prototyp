@@ -1,11 +1,13 @@
 """
 FIDO2-2FA-Prototyp - Hausarbeit Hardware-Sicherheit (THB MIB 20 W26)
 
-Stand 24.11.2026:
+Stand 05.12.2026:
 - Nr. 19: Registrierung eines Benutzerkontos mit Passwort (Argon2id) und
   FIDO2-Token als zweitem Faktor, gespeichert in SQLite (schema.sql / db.py).
 - Nr. 20: Anmeldung in zwei Stufen (Passwort -> Token-Assertion).
-Noch offen: Attestation, Sign-Counter-Pruefung, Ersatz-Token (Nr. 22).
+- Nr. 22: Attestation anfordern und auswerten, Sign-Counter-Pruefung
+  (Klon-Erkennung), Wiederherstellung nach Token-Verlust ueber einen
+  Admin-Prozess (Sperre + einmaliger Freigabecode, tools/admin.py).
 
 Bibliotheken: python-fido2 (Yubico), argon2-cffi
 """
@@ -17,13 +19,24 @@ import time
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
+from cryptography import x509
+from cryptography.x509.oid import NameOID
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from fido2.attestation import (
+    AndroidSafetynetAttestation,
+    AppleAttestation,
+    FidoU2FAttestation,
+    PackedAttestation,
+    TpmAttestation,
+)
 from fido2.server import Fido2Server
 from fido2.webauthn import (
+    AttestationConveyancePreference,
     AttestedCredentialData,
     AuthenticationResponse,
     PublicKeyCredentialRpEntity,
     PublicKeyCredentialUserEntity,
+    RegistrationResponse,
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
@@ -61,7 +74,24 @@ app = Flask(__name__)
 app.secret_key = os.urandom(32)  # Sitzungen gelten nur bis zum Neustart
 init_db(app)  # SQLite: instance/app.db, Schema aus schema.sql (Nr. 19)
 
-server = Fido2Server(PublicKeyCredentialRpEntity(id=RP_ID, name=RP_NAME))
+# Attestation (Nr. 22): Der Server bittet bei der Registrierung um eine
+# direkte Attestation. Damit belegt der Token Modell/Hersteller (AAGUID +
+# Attestation-Zertifikat) - nicht die Person. Chrome fragt den Nutzer vorher,
+# ob er diese Angaben freigibt; lehnt er ab, kommt "none" (wird akzeptiert).
+server = Fido2Server(
+    PublicKeyCredentialRpEntity(id=RP_ID, name=RP_NAME),
+    attestation=AttestationConveyancePreference.DIRECT,
+)
+
+# Formate, deren Attestation-Signatur geprueft werden kann
+ATTESTATION_FORMATS = {
+    cls.FORMAT: cls
+    for cls in (PackedAttestation, FidoU2FAttestation, TpmAttestation,
+                AppleAttestation, AndroidSafetynetAttestation)
+}
+
+# Freigabecode fuer die Neu-Registrierung nach Token-Verlust (tools/admin.py)
+REENROLL_FAILED = "Benutzername, Passwort oder Freigabecode falsch oder abgelaufen."
 
 
 # --- Serverseitiger Challenge-Speicher -------------------------------------
@@ -102,6 +132,41 @@ def user_credentials(user_id, include_revoked=True):
         sql += " AND revoked = 0"
     rows = get_db().execute(sql, (user_id,)).fetchall()
     return [AttestedCredentialData(row["credential_data"]) for row in rows]
+
+
+def _name(name, oid):
+    attrs = name.get_attributes_for_oid(oid)
+    return attrs[0].value if attrs else "?"
+
+
+def evaluate_attestation(response):
+    """Attestation-Statement auswerten (Nr. 22).
+
+    Prueft die Signatur des Attestation-Statements und liest das
+    Attestation-Zertifikat aus. Die Zertifikatskette wird NICHT gegen die
+    Wurzelzertifikate der Hersteller (z. B. FIDO Metadata Service) geprueft -
+    das waere der naechste Schritt fuer eine Organisation, die nur
+    zugelassene Token-Modelle erlauben will.
+
+    Rueckgabe: (format, beschreibung). Bei ungueltiger Signatur ValueError.
+    """
+    resp = RegistrationResponse.from_dict(response).response
+    att = resp.attestation_object
+    if att.fmt == "none":
+        return "none", "keine Angaben (Attestation nicht freigegeben)"
+    verifier = ATTESTATION_FORMATS.get(att.fmt)
+    if verifier is None:
+        return att.fmt, "Format wird vom Prototyp nicht ausgewertet"
+    result = verifier().verify(att.att_stmt, att.auth_data, resp.client_data.hash)
+    if not result.trust_path:
+        return att.fmt, f"Selbst-Attestation ({result.attestation_type.name}), kein Zertifikat"
+    cert = x509.load_der_x509_certificate(result.trust_path[0])
+    return att.fmt, (
+        f"{_name(cert.subject, NameOID.ORGANIZATION_NAME)} - "
+        f"{_name(cert.subject, NameOID.COMMON_NAME)} "
+        f"(ausgestellt von {_name(cert.issuer, NameOID.COMMON_NAME)}; "
+        f"Signatur gueltig, Kette nicht geprueft)"
+    )
 
 
 @app.route("/")
@@ -181,10 +246,14 @@ def register_complete():
     state = pop_state("register", user_id)  # Challenge sofort verbrauchen
     if user_id is None or state is None:
         return error("Keine gueltige laufende Registrierung (abgelaufen oder schon verwendet).")
+    data = request.get_json(silent=True) or {}
     try:
-        auth_data = server.register_complete(state, request.get_json())
-    except Exception as exc:  # Signatur, Challenge, Origin oder RP-ID passen nicht
-        app.logger.warning("Registrierung abgelehnt: %s", exc)
+        auth_data = server.register_complete(state, data)
+        # Attestation pruefen: eine gefaelschte Attestation-Signatur fuehrt
+        # zur Ablehnung, fehlende Angaben ("none") nicht.
+        att_fmt, att_info = evaluate_attestation(data)
+    except Exception as exc:  # Signatur, Challenge, Origin, RP-ID, Attestation
+        app.logger.warning("Registrierung abgelehnt: %s %s", type(exc).__name__, exc)
         return error("Token-Registrierung fehlgeschlagen.")
 
     cred = auth_data.credential_data
@@ -195,23 +264,73 @@ def register_complete():
     try:
         db.execute(
             """INSERT INTO credentials
-               (user_id, credential_id, credential_data, sign_count, aaguid, label)
-               VALUES (?, ?, ?, ?, ?, ?)""",
+               (user_id, credential_id, credential_data, sign_count, aaguid, label,
+                attestation_fmt, attestation_info)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
             (user_id, cred.credential_id, bytes(cred), auth_data.counter,
-             str(cred.aaguid), f"Token {count + 1}"),
+             str(cred.aaguid), f"Token {count + 1}", att_fmt, att_info),
         )
         db.commit()
     except sqlite3.IntegrityError:
         return error("Dieser Token ist bereits registriert.", 409)
 
+    # Registrierung ist abgeschlossen: weitere Tokens nur in dieser Sitzung
+    # direkt nach dem Anlegen bzw. nach einer Freigabe durch die Administration.
     app.logger.info(
-        "Token registriert: user_id=%s, AAGUID=%s, Sign-Counter=%s",
-        user_id, cred.aaguid, auth_data.counter,
+        "Token registriert: user_id=%s, AAGUID=%s, Sign-Counter=%s, Attestation=%s (%s)",
+        user_id, cred.aaguid, auth_data.counter, att_fmt, att_info,
     )
     return jsonify(
         status="ok", aaguid=str(cred.aaguid), sign_count=auth_data.counter,
+        attestation=att_fmt, attestation_info=att_info,
         registrierte_tokens=count + 1,
     )
+
+
+# --- Wiederherstellung nach Token-Verlust (Nr. 22, Admin-Prozess) ----------
+# Ablauf: Nutzer meldet den Verlust -> Administration sperrt den Token und
+# stellt nach Identitaetspruefung einen einmaligen Freigabecode aus
+# (tools/admin.py). Mit Passwort + Freigabecode darf der Nutzer genau einmal
+# einen neuen Token registrieren. Ohne Administration gibt es keinen Weg
+# zurueck ins Konto - bewusst, damit kein schwaecherer Ersatzweg entsteht.
+@app.route("/api/reenroll", methods=["POST"])
+def reenroll():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username", "")).strip().lower()
+    password = str(data.get("password", ""))[:PASSWORD_MAX]
+    code = str(data.get("code", "")).strip().upper()[:64]
+
+    db = get_db()
+    user = db.execute(
+        "SELECT id, password_hash, reenroll_hash, reenroll_expires FROM users "
+        "WHERE username = ?", (username,)
+    ).fetchone()
+    ok = True
+    try:  # Passwort UND Code pruefen, immer beide Hashes rechnen (Timing)
+        ph.verify(user["password_hash"] if user else DUMMY_HASH, password)
+    except VerificationError:
+        ok = False
+    code_hash = user["reenroll_hash"] if user and user["reenroll_hash"] else DUMMY_HASH
+    try:
+        ph.verify(code_hash, code)
+    except VerificationError:
+        ok = False
+    expires = user["reenroll_expires"] if user else None
+    if not (ok and user and user["reenroll_hash"] and expires
+            and time.time() <= float(expires)):
+        app.logger.info("Neu-Registrierung abgelehnt")
+        return error(REENROLL_FAILED, 401)
+
+    # Code ist einmalig: sofort entwerten
+    db.execute(
+        "UPDATE users SET reenroll_hash = NULL, reenroll_expires = NULL WHERE id = ?",
+        (user["id"],),
+    )
+    db.commit()
+    session.clear()
+    session["reg_user_id"] = user["id"]
+    app.logger.info("Neu-Registrierung freigegeben: user_id=%s", user["id"])
+    return jsonify(status="ok", next="token")
 
 
 # --- Anmeldung Stufe 1: Passwort -------------------------------------------
@@ -290,7 +409,22 @@ def login_complete():
         return error("Token-Pruefung fehlgeschlagen.", 401)
 
     db = get_db()
-    # TODO (Nr. 22): sign_count gegen gespeicherten Wert pruefen (Klon-Erkennung).
+    # Sign-Counter-Pruefung (Nr. 22, WebAuthn L3 Abschn. 6.1.1): Der Zaehler
+    # muss steigen. Steigt er nicht, kann ein geklonter Token im Spiel sein
+    # (Original und Klon zaehlen getrennt weiter). Ausnahme: Tokens ohne
+    # Zaehler melden immer 0. Nicht geprueft wird, um WIE VIEL er steigt -
+    # der YubiKey zaehlt global ueber alle Dienste (Testprotokoll: 9 -> 20).
+    stored = db.execute(
+        "SELECT sign_count FROM credentials WHERE credential_id = ?",
+        (cred.credential_id,),
+    ).fetchone()["sign_count"]
+    if (sign_count != 0 or stored != 0) and sign_count <= stored:
+        app.logger.warning(
+            "Anmeldung Stufe 2 abgelehnt: Sign-Counter nicht gestiegen "
+            "(gespeichert %s, erhalten %s) - moeglicher Klon, user_id=%s",
+            stored, sign_count, user_id,
+        )
+        return error("Token-Pruefung fehlgeschlagen.", 401)
     db.execute(
         "UPDATE credentials SET sign_count = ?, last_used_at = CURRENT_TIMESTAMP "
         "WHERE credential_id = ?",
@@ -320,7 +454,8 @@ def konto():
         session.clear()
         return redirect(url_for("index"))
     tokens = db.execute(
-        "SELECT label, aaguid, sign_count, created_at, last_used_at, revoked "
+        "SELECT label, aaguid, sign_count, created_at, last_used_at, revoked, "
+        "attestation_fmt, attestation_info "
         "FROM credentials WHERE user_id = ? ORDER BY id", (user_id,)
     ).fetchall()
     return render_template("konto.html", user=user, tokens=tokens)

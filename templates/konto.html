@@ -8,10 +8,12 @@
 
   <h2>Registrierte Tokens</h2>
   <table>
-    <tr><th>Label</th><th>AAGUID</th><th>Sign-Counter</th><th>Registriert</th><th>Zuletzt benutzt</th><th>Status</th></tr>
+    <tr><th>Label</th><th>AAGUID</th><th>Attestation</th><th>Sign-Counter</th><th>Registriert</th><th>Zuletzt benutzt</th><th>Status</th></tr>
     {% for t in tokens %}
     <tr>
-      <td>{{ t.label }}</td><td><code>{{ t.aaguid }}</code></td><td>{{ t.sign_count }}</td>
+      <td>{{ t.label }}</td><td><code>{{ t.aaguid }}</code></td>
+      <td>{% if t.attestation_fmt %}<code>{{ t.attestation_fmt }}</code><br><small>{{ t.attestation_info }}</small>{% else %}–{% endif %}</td>
+      <td>{{ t.sign_count }}</td>
       <td>{{ t.created_at }}</td><td>{{ t.last_used_at or "–" }}</td>
       <td class="{{ 'status-gesperrt' if t.revoked else 'status-aktiv' }}">{{ "gesperrt" if t.revoked else "aktiv" }}</td>
     </tr>

@@ -93,6 +93,15 @@ Die Datenbank `instance/app.db` wird beim ersten Start automatisch angelegt.
 Wird der Token-Dialog abgebrochen, startet „Token erneut abfragen“ Stufe 2 neu,
 ohne erneute Passworteingabe, solange der Zwischenzustand gültig ist (5 Minuten).
 
+**Neuer Token nach Verlust (Admin-Prozess)**
+1. Die Administration sperrt den verlorenen Token und stellt nach einer Identitätsprüfung
+   einen Freigabecode aus.
+2. Auf der Startseite unter „Anmelden“ auf **„Token verloren? Neuen Token registrieren“** klicken
+   und Benutzername, Passwort und Freigabecode eingeben.
+3. Neuen Token wie bei der Registrierung einrichten. Der Code gilt 24 Stunden und nur einmal.
+
+Den vollständigen Prozess mit allen Befehlen beschreibt [`docs/ADMINISTRATION.md`](docs/ADMINISTRATION.md).
+
 ## 5. Sicherheitsmerkmale
 
 | Merkmal | Umsetzung | Zweck |
@@ -105,7 +114,10 @@ ohne erneute Passworteingabe, solange der Zwischenzustand gültig ist (5 Minuten
 | Challenge | serverseitig gespeichert, einmalig und 5 min gültig | Schutz gegen Replay |
 | RP-ID-Bindung | Credential gebunden an `localhost` | Phishing-Resistenz: andere Domains erhalten keine Signatur |
 | WebAuthn-User-ID | 32 Zufallsbytes, kein Name, keine E-Mail-Adresse | keine personenbezogenen Daten im Token |
-| Token-Sperre | Spalte `revoked` in `credentials` | verlorenen Token sperren, ohne das Konto zu löschen |
+| Token-Sperre | Spalte `revoked` in `credentials`, gesetzt über `tools/admin.py` | verlorenen Token sperren, ohne das Konto zu löschen |
+| Wiederherstellung | nur über die Administration: Sperre + einmaliger Freigabecode (Argon2id-Hash, 24 h gültig) | kein schwächerer Ersatzweg neben FIDO2 (z. B. keine phishbaren Recovery-Codes) |
+| Sign-Counter-Prüfung | Anmeldung wird abgelehnt, wenn der Zähler nicht steigt (Ausnahme: Tokens ohne Zähler melden 0) | Hinweis auf einen geklonten Token |
+| Attestation | `attestation = direct`; Signatur des Attestation-Statements wird geprüft, Format und Zertifikat (Hersteller/Modell) werden gespeichert | Organisation sieht, welches Token-Modell registriert wurde |
 | Sitzung | `session.clear()` vor dem Setzen von `user_id` | Schutz gegen Session Fixation |
 | Kein Passkey | `resident_key = DISCOURAGED` | Token dient nur als zweiter Faktor |
 
@@ -126,8 +138,10 @@ templates/           base.html (Kopf-/Fußzeile im TH-Brandenburg-Design),
                      index.html (Registrierung + Anmeldung), konto.html
 static/thb.css       Gestaltung nach den Logofarben der TH Brandenburg
 static/img/          Logo der TH Brandenburg
-docs/testprotokoll/  Testprotokoll der 10 Fehlerfälle mit Screenshots
+docs/ADMINISTRATION.md  Sperren, Entsperren, Prozess „neuer Token nach Verlust“
+docs/testprotokoll/  Testprotokolle Nr. 20 (10 Fehlerfälle) und Nr. 22 (nr22/) mit Screenshots
 tools/pin_versuche.py  Abfrage der verbleibenden PIN-Versuche am Token
+tools/admin.py       Administration: Tokens sperren/entsperren, Freigabecode, Konten auflisten
 instance/app.db      Datenbank (lokal, nicht im Repository)
 ```
 
@@ -137,6 +151,7 @@ instance/app.db      Datenbank (lokal, nicht im Repository)
 |---|---|---|
 | `POST /api/account/create` | Konto mit Passwort anlegen | – |
 | `POST /api/register/begin` / `complete` | Token für das gerade angelegte Konto registrieren | Konto in dieser Sitzung angelegt |
+| `POST /api/reenroll` | Neu-Registrierung nach Verlust freischalten | Passwort + gültiger Freigabecode |
 | `POST /api/login/password` | Stufe 1: Passwort prüfen | – |
 | `POST /api/login/begin` / `complete` | Stufe 2: Token-Assertion | Stufe 1 bestanden (sonst HTTP 403) |
 | `GET /konto` | Geschützter Bereich | angemeldet (sonst Weiterleitung) |
@@ -149,11 +164,28 @@ falsche PIN, gesperrter Token, Stufe 2 ohne Passwort, `/konto` ohne Anmeldung, R
 falsche Domain) wurden am 04.12.2026 manuell durchgeführt und alle bestanden.
 Details und Belege: [`docs/testprotokoll/TESTPROTOKOLL.md`](docs/testprotokoll/TESTPROTOKOLL.md).
 
-Einen Token zu Testzwecken sperren und wieder entsperren:
+Attestation, Klon-Erkennung über den Sign-Counter und die Wiederherstellung nach Token-Verlust
+wurden am 05.12.2026 getestet und bestanden:
+[`docs/testprotokoll/nr22/TESTPROTOKOLL_NR22.md`](docs/testprotokoll/nr22/TESTPROTOKOLL_NR22.md).
+
+**Administration** (im Projektordner, venv aktiv; Details und Prozess in [`docs/ADMINISTRATION.md`](docs/ADMINISTRATION.md)):
 
 ```powershell
-python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDATE credentials SET revoked=1, revoked_at=CURRENT_TIMESTAMP'); c.commit()"
-python -c "import sqlite3; c=sqlite3.connect('instance/app.db'); c.execute('UPDATE credentials SET revoked=0, revoked_at=NULL'); c.commit()"
+python tools/admin.py liste                          # Konten und Tokens
+python tools/admin.py sperren zererjonas --alle       # alle Tokens eines Kontos sperren
+python tools/admin.py sperren zererjonas "Token 1"    # einen Token sperren
+python tools/admin.py entsperren zererjonas "Token 1"
+python tools/admin.py freigabe zererjonas             # Freigabecode für einen neuen Token
+```
+
+**Klon-Erkennung testen:** Gespeicherten Sign-Counter über den aktuellen Stand setzen,
+dann anmelden. Die Anmeldung muss scheitern, im Log steht
+`Sign-Counter nicht gestiegen … moeglicher Klon`. Danach den Wert wieder zurücksetzen,
+z. B. auf 0.
+
+```powershell
+python tools/admin.py zaehler zererjonas "Token 1" 100000
+python tools/admin.py zaehler zererjonas "Token 1" 0
 ```
 
 Verbleibende PIN-Versuche des Tokens abfragen (Testprotokoll Fall 5). Der Zähler liegt
@@ -174,11 +206,13 @@ es sendet keine PIN und verändert nichts.
 | 15 | Umgebung, Rauchtest Registrierung + Assertion | ✔ |
 | 19 | Benutzerkonto mit Passwort, SQLite, Token als zweiter Faktor | ✔ |
 | 20 | Anmeldung Passwort + Assertion, Fehlerfälle | ✔ Tests; Messung Nutzbarkeit offen |
-| 22 | Attestation, Sign-Counter-Prüfung, Ersatz-Token / Recovery | offen |
+| 22 | Attestation, Sign-Counter-Prüfung, Wiederherstellung per Admin-Prozess | ✔ umgesetzt (05.12.2026) |
 
 **Bekannte Einschränkungen**
-- Der Sign-Counter wird gespeichert, aber noch nicht auf Rückschritte geprüft (Nr. 22).
-- Es wird keine Attestation angefordert; die AAGUID wird daher als Nullen gespeichert (Nr. 22).
+- Die Attestation-Kette wird nicht gegen die Wurzelzertifikate der Hersteller geprüft (z. B. FIDO Metadata Service); eine Liste zugelassener Token-Modelle gibt es nicht.
+- Lehnt der Nutzer im Browser die Weitergabe der Token-Angaben ab, wird die Registrierung mit Attestation „none“ trotzdem akzeptiert.
+- Tokens, die vor dem 05.12.2026 registriert wurden, haben keine Attestation-Angaben (AAGUID aus Nullen).
+- Ohne Administration gibt es keinen Weg zurück ins Konto (bewusste Entscheidung, siehe Wiederherstellung).
 - Fehlversuche bei Stufe 1 werden serverseitig nicht begrenzt (keine Kontosperre).
 - Challenge-States liegen im Arbeitsspeicher; nach einem Neustart sind laufende Vorgänge und Sitzungen ungültig.
 - Nur für den lokalen Demo-Betrieb gedacht (Flask-Entwicklungsserver, `debug=True`).

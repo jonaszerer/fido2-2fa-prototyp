@@ -119,8 +119,8 @@ Belege: Screenshots und Server-Logs liegen in diesem Ordner (`docs/testprotokoll
 
 ## 5 Nebenbeobachtungen (für Nr. 22)
 
-- **Sign-Counter:** Er stieg von 9 (letzte Anmeldung am 24.11.2026) auf 20 (04.12.2026), obwohl am Prototyp nur wenige Anmeldungen stattfanden. Vermutlich zählt der YubiKey global über alle Credentials. Daraus folgt: Ein Server kann nur prüfen, ob der Zähler **steigt**, nicht ob er um genau 1 steigt.
-- **AAGUID:** Sie wird als `00000000-0000-0000-0000-000000000000` gespeichert. Ohne angeforderte Attestation lässt sich das Token-Modell serverseitig nicht feststellen.
+- **Sign-Counter:** Er stieg von 9 (letzte Anmeldung am 24.11.2026) auf 20 (04.12.2026), obwohl am Prototyp nur wenige Anmeldungen stattfanden. Die Ursache ist offen (siehe [Testprotokoll Nr. 22](nr22/TESTPROTOKOLL_NR22.md), Abschnitt 4). Daraus folgt: Ein Server kann nur prüfen, ob der Zähler **steigt**, nicht ob er um genau 1 steigt.
+- **AAGUID:** Sie wird als `00000000-0000-0000-0000-000000000000` gespeichert. Ohne angeforderte Attestation lässt sich das Token-Modell serverseitig nicht feststellen. Seit Nr. 22 fordert der Server die Attestation an (siehe Testprotokoll Nr. 22).
 - **Stufe 1 ohne Sperre:** Fehlversuche bei Stufe 1 werden serverseitig nicht begrenzt; eine Kontosperre ist optional und nicht umgesetzt. Das Raten der PIN begrenzt dagegen die Hardware (Fall 5).
 
 ## 6 Textbaustein für die Hausarbeit (Ergebnisteil, Entwurf)

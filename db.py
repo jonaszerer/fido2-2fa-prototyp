@@ -20,6 +20,25 @@ def close_db(_exc=None):
         db.close()
 
 
+# Spalten, die nach Nr. 19 dazugekommen sind. Bestehende Datenbanken werden
+# beim Start ergaenzt, ohne Daten zu verlieren (CREATE TABLE IF NOT EXISTS
+# legt neue Spalten in vorhandenen Tabellen nicht an).
+MIGRATIONS = [
+    ("users", "reenroll_hash", "TEXT"),
+    ("users", "reenroll_expires", "TEXT"),
+    ("credentials", "attestation_fmt", "TEXT"),
+    ("credentials", "attestation_info", "TEXT"),
+]
+
+
+def migrate(con):
+    for table, column, sql_type in MIGRATIONS:
+        existing = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}")
+    con.commit()
+
+
 def init_db(app):
     """Legt instance/app.db und die Tabellen an (idempotent)."""
     os.makedirs(app.instance_path, exist_ok=True)
@@ -29,6 +48,7 @@ def init_db(app):
         con = sqlite3.connect(app.config["DATABASE"])
         try:
             con.executescript(f.read())
+            migrate(con)
         finally:
             con.close()
     app.teardown_appcontext(close_db)
