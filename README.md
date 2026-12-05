@@ -74,6 +74,8 @@ python app.py
 ```
 
 Im Browser **https://localhost:5000** öffnen, nicht `127.0.0.1` (siehe Abschnitt 5).
+Für die Entwicklung lässt sich der Debug-Modus (automatisches Neuladen) mit
+`$env:FLASK_DEBUG = "1"` vor dem Start einschalten.
 Die Datenbank `instance/app.db` wird beim ersten Start automatisch angelegt.
 
 ## 4. Demo-Ablauf
@@ -139,7 +141,7 @@ templates/           base.html (Kopf-/Fußzeile im TH-Brandenburg-Design),
 static/thb.css       Gestaltung nach den Logofarben der TH Brandenburg
 static/img/          Logo der TH Brandenburg
 docs/ADMINISTRATION.md  Sperren, Entsperren, Prozess „neuer Token nach Verlust“
-docs/testprotokoll/  Testprotokolle Nr. 20 (10 Fehlerfälle) und Nr. 22 (nr22/) mit Screenshots
+docs/testprotokoll/  Testprotokoll 1 (10 Fehlerfälle) und Testprotokoll 2 (erweiterungen/), jeweils mit Screenshots
 tools/pin_versuche.py  Abfrage der verbleibenden PIN-Versuche am Token
 tools/admin.py       Administration: Tokens sperren/entsperren, Freigabecode, Konten auflisten
 instance/app.db      Datenbank (lokal, nicht im Repository)
@@ -166,7 +168,7 @@ Details und Belege: [`docs/testprotokoll/TESTPROTOKOLL.md`](docs/testprotokoll/T
 
 Attestation, Klon-Erkennung über den Sign-Counter und die Wiederherstellung nach Token-Verlust
 wurden am 05.12.2026 getestet und bestanden:
-[`docs/testprotokoll/nr22/TESTPROTOKOLL_NR22.md`](docs/testprotokoll/nr22/TESTPROTOKOLL_NR22.md).
+[`docs/testprotokoll/erweiterungen/TESTPROTOKOLL_ERWEITERUNGEN.md`](docs/testprotokoll/erweiterungen/TESTPROTOKOLL_ERWEITERUNGEN.md).
 
 **Administration** (im Projektordner, venv aktiv; Details und Prozess in [`docs/ADMINISTRATION.md`](docs/ADMINISTRATION.md)):
 
@@ -199,14 +201,13 @@ Unter Windows nur in einer PowerShell **als Administrator**:
 Ausgabe z. B. `YubiKey …: PIN-Versuche uebrig: 8`. Das Skript fragt nur den Zähler ab,
 es sendet keine PIN und verändert nichts.
 
-## 9. Stand und nächste Schritte
+## 9. Funktionsumfang und Einschränkungen
 
-| Projektplan-Nr. | Inhalt | Stand |
-|---|---|---|
-| 15 | Umgebung, Rauchtest Registrierung + Assertion | ✔ |
-| 19 | Benutzerkonto mit Passwort, SQLite, Token als zweiter Faktor | ✔ |
-| 20 | Anmeldung Passwort + Assertion, Fehlerfälle | ✔ Tests; Messung Nutzbarkeit offen |
-| 22 | Attestation, Sign-Counter-Prüfung, Wiederherstellung per Admin-Prozess | ✔ umgesetzt (05.12.2026) |
+**Umgesetzt und getestet**
+- Registrierung: Konto mit Passwort (Argon2id) und FIDO2-Token mit PIN als zweitem Faktor
+- Anmeldung in zwei Stufen: Passwort, dann Token-Assertion mit PIN
+- Zehn Fehlerfälle, u. a. Replay, falsche Domain, fremder Token, gesperrter Token (Testprotokoll 1)
+- Attestation, Klon-Erkennung über den Sign-Counter, Wiederherstellung nach Token-Verlust per Admin-Prozess (Testprotokoll 2)
 
 **Bekannte Einschränkungen**
 - Die Attestation-Kette wird nicht gegen die Wurzelzertifikate der Hersteller geprüft (z. B. FIDO Metadata Service); eine Liste zugelassener Token-Modelle gibt es nicht.
@@ -215,7 +216,7 @@ es sendet keine PIN und verändert nichts.
 - Ohne Administration gibt es keinen Weg zurück ins Konto (bewusste Entscheidung, siehe Wiederherstellung).
 - Fehlversuche bei Stufe 1 werden serverseitig nicht begrenzt (keine Kontosperre).
 - Challenge-States liegen im Arbeitsspeicher; nach einem Neustart sind laufende Vorgänge und Sitzungen ungültig.
-- Nur für den lokalen Demo-Betrieb gedacht (Flask-Entwicklungsserver, `debug=True`).
+- Nur für den lokalen Demo-Betrieb gedacht (Flask-Entwicklungsserver); der Debug-Modus ist standardmäßig aus.
 
 ---
 

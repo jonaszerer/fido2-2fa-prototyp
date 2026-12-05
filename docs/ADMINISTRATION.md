@@ -11,7 +11,7 @@ Der Prototyp sieht für einen verlorenen oder gestohlenen Token **keinen Selbstb
 Alle Befehle werden im Projektordner bei aktivierter venv ausgeführt:
 
 ```powershell
-cd "C:\Users\Jonas Zerer\source\fido2-2fa-prototyp"
+cd fido2-2fa-prototyp
 .\.venv\Scripts\Activate.ps1
 ```
 
@@ -76,7 +76,7 @@ PS> python tools/admin.py entsperren nr22demo "Token 1"   # alter Token wiederge
 ```
 
 Der vollständige Ablauf wurde am 05.12.2026 getestet, siehe
-[Testprotokoll Nr. 22, Test C](testprotokoll/nr22/TESTPROTOKOLL_NR22.md).
+[Testprotokoll 2, Test C](testprotokoll/erweiterungen/TESTPROTOKOLL_ERWEITERUNGEN.md).
 
 ## 4 Grenzen
 

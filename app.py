@@ -1,13 +1,17 @@
 """
-FIDO2-2FA-Prototyp - Hausarbeit Hardware-Sicherheit (THB MIB 20 W26)
+FIDO2-2FA-Prototyp
+Technische Hochschule Brandenburg, Modul Hardware-Sicherheit (WiSe 2026/27),
+Projektaufgabe 3.6: Client-Server-2FA-Demo mit FIDO2 - Jonas Zerer
 
-Stand 05.12.2026:
-- Nr. 19: Registrierung eines Benutzerkontos mit Passwort (Argon2id) und
+Funktionen:
+- Registrierung eines Benutzerkontos mit Passwort (Argon2id) und
   FIDO2-Token als zweitem Faktor, gespeichert in SQLite (schema.sql / db.py).
-- Nr. 20: Anmeldung in zwei Stufen (Passwort -> Token-Assertion).
-- Nr. 22: Attestation anfordern und auswerten, Sign-Counter-Pruefung
+- Anmeldung in zwei Stufen (Passwort -> Token-Assertion mit PIN).
+- Attestation anfordern und auswerten, Sign-Counter-Pruefung
   (Klon-Erkennung), Wiederherstellung nach Token-Verlust ueber einen
   Admin-Prozess (Sperre + einmaliger Freigabecode, tools/admin.py).
+
+Testfaelle und Belege: docs/testprotokoll/
 
 Bibliotheken: python-fido2 (Yubico), argon2-cffi
 """
@@ -45,7 +49,7 @@ from db import get_db, init_db
 
 # --- Konfiguration ---------------------------------------------------------
 # Die RP-ID ist die Domain, an die das Credential gebunden wird. Genau diese
-# Bindung macht FIDO2 phishing-resistent (Exposé 2). Der Browser muss die
+# Bindung macht FIDO2 phishing-resistent (Origin-Bindung, Testfall 10). Der Browser muss die
 # Seite daher ueber "localhost" aufrufen, NICHT ueber 127.0.0.1.
 RP_ID = os.environ.get("RP_ID", "localhost")
 RP_NAME = "FIDO2-2FA-Prototyp (THB)"
@@ -72,9 +76,9 @@ DUMMY_HASH = ph.hash(secrets.token_urlsafe(32))
 
 app = Flask(__name__)
 app.secret_key = os.urandom(32)  # Sitzungen gelten nur bis zum Neustart
-init_db(app)  # SQLite: instance/app.db, Schema aus schema.sql (Nr. 19)
+init_db(app)  # SQLite: instance/app.db, Schema aus schema.sql
 
-# Attestation (Nr. 22): Der Server bittet bei der Registrierung um eine
+# Attestation: Der Server bittet bei der Registrierung um eine
 # direkte Attestation. Damit belegt der Token Modell/Hersteller (AAGUID +
 # Attestation-Zertifikat) - nicht die Person. Chrome fragt den Nutzer vorher,
 # ob er diese Angaben freigibt; lehnt er ab, kommt "none" (wird akzeptiert).
@@ -97,7 +101,7 @@ REENROLL_FAILED = "Benutzername, Passwort oder Freigabecode falsch oder abgelauf
 # --- Serverseitiger Challenge-Speicher -------------------------------------
 # Flask speichert die Session standardmaessig als signiertes COOKIE beim
 # Client. Laege der Challenge-State dort, koennte ein Angreifer das alte
-# Cookie samt alter Token-Antwort einfach erneut senden (Replay, Fehlerfall 9).
+# Cookie samt alter Token-Antwort einfach erneut senden (Replay, Testfall 9).
 # Darum liegt der State hier auf dem Server; im Cookie steht nur eine
 # zufaellige ID. pop() sorgt dafuer, dass jeder State nur einmal gilt.
 _pending_states = {}  # state_id -> (zweck, user_id, state, erstellt_um)
@@ -140,7 +144,7 @@ def _name(name, oid):
 
 
 def evaluate_attestation(response):
-    """Attestation-Statement auswerten (Nr. 22).
+    """Attestation-Statement auswerten.
 
     Prueft die Signatur des Attestation-Statements und liest das
     Attestation-Zertifikat aus. Die Zertifikatskette wird NICHT gegen die
@@ -233,7 +237,7 @@ def register_begin():
         # Zweiter Faktor, kein Passkey: kein Credential auf dem Token speichern
         resident_key_requirement=ResidentKeyRequirement.DISCOURAGED,
         # PIN am Token erzwingen. Designentscheidung fuer die Arbeit:
-        # noetig fuer Angriffsfall (b) "PIN raten" im Exposé 3.3.
+        # noetig fuer den Angriffsfall "Token gefunden, PIN raten".
         user_verification=UserVerificationRequirement.REQUIRED,
     )
     put_state("register", user_id, state)
@@ -287,7 +291,7 @@ def register_complete():
     )
 
 
-# --- Wiederherstellung nach Token-Verlust (Nr. 22, Admin-Prozess) ----------
+# --- Wiederherstellung nach Token-Verlust (Admin-Prozess) -----------------
 # Ablauf: Nutzer meldet den Verlust -> Administration sperrt den Token und
 # stellt nach Identitaetspruefung einen einmaligen Freigabecode aus
 # (tools/admin.py). Mit Passwort + Freigabecode darf der Nutzer genau einmal
@@ -353,7 +357,7 @@ def login_password():
             raise VerificationError()
     except VerificationError:
         # Immer dieselbe Meldung: unbekannter Nutzer und falsches Passwort
-        # sind von aussen nicht unterscheidbar (Fehlerfall 1 und 2).
+        # sind von aussen nicht unterscheidbar (Testfall 1 und 2).
         app.logger.info("Anmeldung Stufe 1 fehlgeschlagen")
         return error(LOGIN_FAILED, 401)
 
@@ -377,7 +381,7 @@ def pending_user_id():
 def login_begin():
     user_id = pending_user_id()
     if user_id is None:
-        # Fehlerfall 7: Stufe 2 ohne vorherige Passwortpruefung
+        # Testfall 7: Stufe 2 ohne vorherige Passwortpruefung
         return error("Bitte zuerst mit Benutzername und Passwort anmelden.", 403)
     creds = user_credentials(user_id, include_revoked=False)
     if not creds:
@@ -397,7 +401,7 @@ def login_complete():
         return error("Keine gueltige laufende Anmeldung (abgelaufen oder schon verwendet).")
 
     data = request.get_json(silent=True) or {}
-    # Nur nicht gesperrte Credentials zaehlen (Fehlerfall 6 / Angriffsfall c).
+    # Nur nicht gesperrte Credentials zaehlen (Testfall 6 / Token-Verlust nach Sperre).
     creds = user_credentials(user_id, include_revoked=False)
     try:
         cred = server.authenticate_complete(state, creds, data)
@@ -409,11 +413,11 @@ def login_complete():
         return error("Token-Pruefung fehlgeschlagen.", 401)
 
     db = get_db()
-    # Sign-Counter-Pruefung (Nr. 22, WebAuthn L3 Abschn. 6.1.1): Der Zaehler
+    # Sign-Counter-Pruefung (WebAuthn L3 Abschn. 6.1.1): Der Zaehler
     # muss steigen. Steigt er nicht, kann ein geklonter Token im Spiel sein
     # (Original und Klon zaehlen getrennt weiter). Ausnahme: Tokens ohne
     # Zaehler melden immer 0. Nicht geprueft wird, um WIE VIEL er steigt -
-    # der YubiKey zaehlt global ueber alle Dienste (Testprotokoll: 9 -> 20).
+    # der YubiKey springt teils um mehr als 1 (Testprotokoll: 20 -> 40).
     stored = db.execute(
         "SELECT sign_count FROM credentials WHERE credential_id = ?",
         (cred.credential_id,),
@@ -445,7 +449,7 @@ def login_complete():
 def konto():
     user_id = session.get("user_id")
     if user_id is None:
-        return redirect(url_for("index"))  # Fehlerfall 8
+        return redirect(url_for("index"))  # Testfall 8
     db = get_db()
     user = db.execute(
         "SELECT username, created_at FROM users WHERE id = ?", (user_id,)
@@ -468,5 +472,7 @@ def logout():
 
 
 if __name__ == "__main__":
-    app.run(host="localhost", port=5000, debug=True,
+    # Debug-Modus (automatisches Neuladen, Werkzeug-Debugger) nur auf Wunsch:
+    #   $env:FLASK_DEBUG = "1"; python app.py
+    app.run(host="localhost", port=5000, debug=os.environ.get("FLASK_DEBUG") == "1",
             ssl_context=("localhost.pem", "localhost-key.pem"))

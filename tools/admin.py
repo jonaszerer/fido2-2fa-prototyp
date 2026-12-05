@@ -1,4 +1,4 @@
-"""Administration des FIDO2-2FA-Prototyps (Projektplan Nr. 22).
+"""Administration des FIDO2-2FA-Prototyps (siehe docs/ADMINISTRATION.md).
 
 Bildet den Admin-Prozess nach einem Token-Verlust ab:
 

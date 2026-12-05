@@ -20,7 +20,7 @@ def close_db(_exc=None):
         db.close()
 
 
-# Spalten, die nach Nr. 19 dazugekommen sind. Bestehende Datenbanken werden
+# Spalten, die nach der ersten Version dazugekommen sind. Bestehende Datenbanken werden
 # beim Start ergaenzt, ohne Daten zu verlieren (CREATE TABLE IF NOT EXISTS
 # legt neue Spalten in vorhandenen Tabellen nicht an).
 MIGRATIONS = [

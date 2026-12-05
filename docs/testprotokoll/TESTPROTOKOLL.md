@@ -1,6 +1,6 @@
 <img src="../../static/img/thb-logo.png" alt="Technische Hochschule Brandenburg" height="60">
 
-# Testprotokoll: Fehlerfälle der Zwei-Faktor-Anmeldung (Projektplan Nr. 20)
+# Testprotokoll 1: Fehlerfälle der Zwei-Faktor-Anmeldung
 
 Technische Hochschule Brandenburg · Modul Hardware-Sicherheit (Prof. Dr.-Ing. Angela Pohl, WiSe 2026/27) · Projektaufgabe 3.6 Client-Server-2FA mit FIDO2 · Jonas Zerer
 Testdatum: 04.12.2026, 19:31–20:03 Uhr
@@ -18,7 +18,7 @@ Ein Fall gilt als **bestanden**, wenn
 
 | Komponente | Stand |
 |---|---|
-| Prototyp | Branch `registrierung-2fa`, Commit „Anmeldung mit 2FA: Passwort + Token-Assertion, Fehlerfälle (Nr. 20)“ |
+| Prototyp | Stand vom 04.12.2026: zweistufige Anmeldung (Passwort + Token-Assertion), vor den Erweiterungen aus Testprotokoll 2 |
 | Server | Python, Flask 3.1.3, python-fido2 2.2.1, argon2-cffi 25.1.0; lokal über `https://localhost:5000` (Zertifikat mit mkcert) |
 | Relying Party | RP-ID `localhost`, `user_verification = REQUIRED` (PIN am Token Pflicht) |
 | Client | Windows 11 (Windows-Sicherheit als WebAuthn-Dialog), Chrome [Version ergänzen] |
@@ -117,25 +117,8 @@ Belege: Screenshots und Server-Logs liegen in diesem Ordner (`docs/testprotokoll
 - **Anmerkung:** Die Ablehnung erfolgt im Browser, bevor der Token angesprochen wird. Die Prüfung findet also auf dem Client statt und nicht auf dem Server.
 - **Belege:** `F10_falsche-domain.png`, `F10_log.png`
 
-## 5 Nebenbeobachtungen (für Nr. 22)
+## 5 Nebenbeobachtungen
 
-- **Sign-Counter:** Er stieg von 9 (letzte Anmeldung am 24.11.2026) auf 20 (04.12.2026), obwohl am Prototyp nur wenige Anmeldungen stattfanden. Die Ursache ist offen (siehe [Testprotokoll Nr. 22](nr22/TESTPROTOKOLL_NR22.md), Abschnitt 4). Daraus folgt: Ein Server kann nur prüfen, ob der Zähler **steigt**, nicht ob er um genau 1 steigt.
-- **AAGUID:** Sie wird als `00000000-0000-0000-0000-000000000000` gespeichert. Ohne angeforderte Attestation lässt sich das Token-Modell serverseitig nicht feststellen. Seit Nr. 22 fordert der Server die Attestation an (siehe Testprotokoll Nr. 22).
+- **Sign-Counter:** Er stieg von 9 (letzte Anmeldung am 24.11.2026) auf 20 (04.12.2026), obwohl am Prototyp nur wenige Anmeldungen stattfanden. Die Ursache ist offen (siehe [Testprotokoll 2](erweiterungen/TESTPROTOKOLL_ERWEITERUNGEN.md), Abschnitt 4). Daraus folgt: Ein Server kann nur prüfen, ob der Zähler **steigt**, nicht ob er um genau 1 steigt.
+- **AAGUID:** Sie wird als `00000000-0000-0000-0000-000000000000` gespeichert. Ohne angeforderte Attestation lässt sich das Token-Modell serverseitig nicht feststellen. Inzwischen fordert der Server die Attestation an (siehe Testprotokoll 2).
 - **Stufe 1 ohne Sperre:** Fehlversuche bei Stufe 1 werden serverseitig nicht begrenzt; eine Kontosperre ist optional und nicht umgesetzt. Das Raten der PIN begrenzt dagegen die Hardware (Fall 5).
-
-## 6 Textbaustein für die Hausarbeit (Ergebnisteil, Entwurf)
-
-> Zur Überprüfung der Sicherheitseigenschaften wurden am Prototyp zehn Fehlerfälle durchgespielt (Tabelle X). In allen zehn Fällen kam keine Anmeldung zustande, und die Anwendung reagierte jeweils mit einer verständlichen Fehlermeldung.
->
-> Die Fälle lassen sich vier Schutzwirkungen zuordnen:
->
-> - **Phishing-Resistenz:** Wird dieselbe Anwendung über eine abweichende Adresse aufgerufen (127.0.0.1 statt localhost), verweigert bereits der Browser die Token-Abfrage, weil das Credential an die RP-ID gebunden ist (Fall 10). Diese Prüfung erfolgt technisch und hängt nicht davon ab, ob der Nutzer die gefälschte Seite erkennt.
-> - **Wiedereinspielen:** Eine mitgeschnittene, gültig signierte Token-Antwort ließ sich weder in derselben Sitzung noch nach erneuter Passworteingabe verwenden, weil jede Signatur an eine einmalig gültige Challenge gebunden ist (Fall 9).
-> - **Begrenztes Raten:** Benutzernamen lassen sich weder über die Fehlermeldung noch über die Antwortzeit ermitteln (Fälle 1 und 2). Die PIN prüft der Token selbst; jeder Fehlversuch senkt den Zähler im Token um eins, und nach acht Fehlversuchen wird die PIN gesperrt (Fall 5).
-> - **Beherrschbarer Verlust:** Ein einzelner Token lässt sich serverseitig sperren, ohne das Konto zu löschen (Fall 6). Weder das Passwort allein noch ein fremder Authenticator führen zur Anmeldung (Fälle 3, 4, 7 und 8).
-
-## 7 Offene Punkte
-
-- Chrome-Version und YubiKey-Firmware in Abschnitt 2 ergänzen.
-- Gerät für Fall 4 ergänzen.
-- Messung der Nutzbarkeit (Checkliste Block G): Registrierung und Anmeldung je dreimal, Zeit und Schritte.

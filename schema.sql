@@ -1,4 +1,4 @@
--- Schema FIDO2-2FA-Prototyp (Projektplan Nr. 19, erweitert in Nr. 22)
+-- Schema FIDO2-2FA-Prototyp
 -- Wird beim Start von app.py ueber db.init_db() ausgefuehrt.
 
 CREATE TABLE IF NOT EXISTS users (
@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
     user_handle   BLOB    NOT NULL UNIQUE,   -- WebAuthn user.id: 32 Zufallsbytes, keine personenbezogenen Daten
     password_hash TEXT    NOT NULL,          -- nur Argon2id-Hash ($argon2id$...)
     created_at    TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    reenroll_hash    TEXT,                   -- Nr. 22: Argon2id-Hash des einmaligen Freigabecodes (tools/admin.py)
+    reenroll_hash    TEXT,                   -- Argon2id-Hash des einmaligen Freigabecodes (tools/admin.py)
     reenroll_expires TEXT                    -- Ablauf des Freigabecodes (Unix-Zeit)
 );
 
@@ -23,8 +23,8 @@ CREATE TABLE IF NOT EXISTS credentials (
     last_used_at    TEXT,
     revoked         INTEGER NOT NULL DEFAULT 0 CHECK (revoked IN (0, 1)),  -- Sperre bei Token-Verlust (Angriffsfall c)
     revoked_at      TEXT,
-    attestation_fmt  TEXT,                   -- Nr. 22: Attestation-Format (packed, none, ...)
-    attestation_info TEXT                    -- Nr. 22: Hersteller/Zertifikat laut Attestation
+    attestation_fmt  TEXT,                   -- Attestation-Format (packed, none, ...)
+    attestation_info TEXT                    -- Hersteller/Zertifikat laut Attestation
 );
 
 CREATE INDEX IF NOT EXISTS idx_credentials_user ON credentials(user_id);

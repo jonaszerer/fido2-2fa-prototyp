@@ -2,7 +2,13 @@
 __pycache__/
 *.pyc
 *.db
+instance/
 *.pem
 .vscode/
 ~$*
 ~WRL*.tmp
+
+# Arbeitsunterlagen gehoeren nicht in die Code-Basis
+*.docx
+*.pptx
+*.xlsx

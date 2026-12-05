@@ -126,7 +126,7 @@ async function runLoginToken() {
     retryBtn.hidden = true;
     await loginToken();
   } catch (e) {
-    // Fehlerfall 3: Abbruch/Timeout -> nicht angemeldet, Stufe 2 neu startbar
+    // Testfall 3: Abbruch/Timeout -> nicht angemeldet, Stufe 2 neu startbar
     log("Fehler bei der Anmeldung:\n" + explain(e));
     retryBtn.hidden = false;
   }
