@@ -225,6 +225,22 @@ es sendet keine PIN und verändert nichts.
 - Challenge-States liegen im Arbeitsspeicher; nach einem Neustart sind laufende Vorgänge und Sitzungen ungültig.
 - Nur für den lokalen Demo-Betrieb gedacht (Flask-Entwicklungsserver); der Debug-Modus ist standardmäßig aus.
 
+
+## 10. Einsatz von KI-Werkzeugen
+
+Bei der Erstellung wurde der KI-Assistent **Claude (Anthropic)** eingesetzt, und zwar für:
+
+- **Programmcode:** Entwürfe und Überarbeitungen, u. a. für Attestation, Sign-Counter-Prüfung,
+  das Administrationswerkzeug und die Gestaltung der Oberfläche
+- **Tests:** einen automatisierten Vorab-Test mit nachgebautem Authenticator sowie die Anleitung
+  durch die manuellen Testfälle
+- **Dokumentation:** Formulierung und Optimierung von README, Testprotokollen und Architekturdiagrammen
+
+Konzeption, Designentscheidungen (z. B. PIN-Pflicht am Token, Wiederherstellung nur über die
+Administration), die Durchführung aller Tests mit dem echten Token sowie die Bewertung lagen beim
+Autor. Alle Inhalte wurden vom Autor selbst geprüft und validiert; KI-Vorschläge wurden nicht
+ungeprüft übernommen. Näheres enthält die Reflexion zum Einsatz von KI-Tools in der Hausarbeit.
+
 ---
 
 <sub>Das Logo der Technischen Hochschule Brandenburg ist Eigentum der Hochschule und wird hier
