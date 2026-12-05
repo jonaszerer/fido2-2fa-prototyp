@@ -21,8 +21,8 @@ Ein Fall gilt als **bestanden**, wenn
 | Prototyp | Stand vom 04.12.2026: zweistufige Anmeldung (Passwort + Token-Assertion), vor den Erweiterungen aus Testprotokoll 2 |
 | Server | Python, Flask 3.1.3, python-fido2 2.2.1, argon2-cffi 25.1.0; lokal über `https://localhost:5000` (Zertifikat mit mkcert) |
 | Relying Party | RP-ID `localhost`, `user_verification = REQUIRED` (PIN am Token Pflicht) |
-| Client | Windows 11 (Windows-Sicherheit als WebAuthn-Dialog), Chrome [Version ergänzen] |
-| Token | YubiKey (FIDO2, USB), Firmware [ergänzen]; FIDO2-PIN gesetzt |
+| Client | Windows 11 64-bit (Windows-Sicherheit als WebAuthn-Dialog), Opera One 141.0.6089.55 (Chromium 158.0.8127.89) |
+| Token | Yubico Security Key NFC (FIDO2), Firmware 5.8.0, angeschlossen über USB; FIDO2-PIN gesetzt |
 | Testkonto | `zererjonas` mit einem registrierten Token („Token 1“, registriert am 24.11.2026) |
 
 Belege: Screenshots und Server-Logs liegen in diesem Ordner (`docs/testprotokoll`), benannt nach der Fallnummer.
@@ -70,7 +70,7 @@ Belege: Screenshots und Server-Logs liegen in diesem Ordner (`docs/testprotokoll
 - **Belege:** `F03_token-dialog.png`, `F03_log.png`, `F03_abbruch.png`, `F03_erneut-angemeldet.png`, `F03_erneut-log.png`
 
 ### Fall 4 – Fremder Authenticator (19:47)
-- **Vorgehen:** YubiKey abgezogen; richtiges Passwort; im Windows-Dialog ein anderer Authenticator gewählt ([Gerät ergänzen: Smartphone per QR-Code / Windows Hello]).
+- **Vorgehen:** YubiKey abgezogen; richtiges Passwort; im Windows-Dialog ein anderer Authenticator gewählt (Windows Hello mit Fingerabdruck).
 - **Beobachtung:** Windows meldet „Bei der Anmeldung mit Ihrem Passkey ist ein Problem aufgetreten.“
 - **Log:** `password 200`, `begin 200`, **kein** `complete`.
 - **Anmerkung:** Die Ablehnung erfolgt schon auf dem Client. Der Server nennt in `allowCredentials` nur die Credential-ID des registrierten YubiKeys, und das fremde Gerät besitzt keinen passenden Schlüssel.

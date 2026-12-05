@@ -31,15 +31,20 @@ gilt er als angemeldet.
 | Rolle (WebAuthn) | Umsetzung |
 |---|---|
 | Relying Party (Server) | Python, Flask, python-fido2 (Yubico), SQLite |
-| Client | Browser (Chrome/Edge ab Version 129) |
-| Authenticator | YubiKey (FIDO2, USB), Benutzerverifikation per PIN |
+| Client | Chromium-basierter Browser (getestet: Opera One 141 / Chromium 158 unter Windows 11) |
+| Authenticator | Yubico Security Key NFC (FIDO2, Firmware 5.8.0), Benutzerverifikation per PIN |
 | Erster Faktor | Passwort, gespeichert als Argon2id-Hash |
+
+![Architekturüberblick](docs/architektur/1_ueberblick.svg)
+
+Aufbau, Datenflüsse, Abläufe von Registrierung und Anmeldung sowie das Datenmodell:
+[`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md).
 
 ## 1. Voraussetzungen
 
 - Python 3.11 oder neuer (`python --version`)
 - Git (`git --version`)
-- aktueller Chrome oder Edge
+- aktueller Chromium-basierter Browser (getestet mit Opera One 141 / Chromium 158; die nativen JSON-Funktionen der WebAuthn-API werden ab Chromium 129 benötigt)
 - [mkcert](https://github.com/FiloSottile/mkcert) für das lokale HTTPS-Zertifikat
 - YubiKey (oder ein anderer FIDO2-Token) mit gesetzter FIDO2-PIN
 
@@ -140,6 +145,8 @@ templates/           base.html (Kopf-/Fußzeile im TH-Brandenburg-Design),
                      index.html (Registrierung + Anmeldung), konto.html
 static/thb.css       Gestaltung nach den Logofarben der TH Brandenburg
 static/img/          Logo der TH Brandenburg
+docs/ARCHITEKTUR.md  Architektur: Komponenten, Datenflüsse, Abläufe, Datenmodell
+docs/architektur/    Diagramme als SVG/PNG
 docs/ADMINISTRATION.md  Sperren, Entsperren, Prozess „neuer Token nach Verlust“
 docs/testprotokoll/  Testprotokoll 1 (10 Fehlerfälle) und Testprotokoll 2 (erweiterungen/), jeweils mit Screenshots
 tools/pin_versuche.py  Abfrage der verbleibenden PIN-Versuche am Token

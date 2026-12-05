@@ -30,7 +30,7 @@ Testumgebung wie im [Testprotokoll 1](../TESTPROTOKOLL.md). Zusätzlich: Windows
 ### A – Attestation (10:12)
 - **Vorgehen:** Neues Konto `nr22demo` angelegt und den YubiKey registriert.
 - **Ergebnis:** `attestation: packed`; Signatur des Attestation-Statements gültig; Zertifikatskette nicht gegen die Herstellerwurzel geprüft. Sign-Counter des neuen Credentials: 3. Serverprüfung 53 ms.
-- **Beobachtung:** Der Browser (Chrome unter Windows, `localhost`) hat die Attestation **ohne zusätzliche Nachfrage** an den Server übermittelt.
+- **Beobachtung:** Der Browser (Opera One 141 / Chromium 158 unter Windows 11, `localhost`) hat die Attestation **ohne zusätzliche Nachfrage** an den Server übermittelt.
 - **Beleg:** `T2_A_attestation.png`
 
 ### B – Klon-Erkennung über den Sign-Counter (10:14)
